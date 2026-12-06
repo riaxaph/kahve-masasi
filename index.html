@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kahve Masası — Online Arkadaş Oyunları</title>
+  <meta name="description" content="Okey, Pişti, Batak, Blöf ve Papaz Kaçtı oyunlarını tek link üzerinden arkadaşlarınla ücretsiz ve sunucusuz online oyna." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- PeerJS (WebRTC P2P) & MQTT (WSS Fallback) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
+    onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js"
+    onerror="this.onerror=null;this.src='https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js'"></script>
+
+  <!-- App Modules (Zero build step, works on GitHub Pages and file://) -->
+  <script defer src="./js/sound.js"></script>
+  <script defer src="./js/cards.js"></script>
+  <script defer src="./js/net.js"></script>
+  <script defer src="./js/games/okey.js"></script>
+  <script defer src="./js/games/pisti.js"></script>
+  <script defer src="./js/games/batak.js"></script>
+  <script defer src="./js/games/blof.js"></script>
+  <script defer src="./js/games/papaz.js"></script>
+  <script defer src="./js/ui.js"></script>
+  <script defer src="./js/app.js"></script>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand" id="brand-home" title="Ana Ekrana Dön">
+        <span class="brand-emblem">♠</span>
+        <div class="brand-text">
+          <strong>Kahve Masası</strong>
+          <small>Okey · Pişti · Batak · Blöf · Papaz Kaçtı</small>
+        </div>
+      </div>
+
+      <div class="topbar-center" id="room-pill-wrap" hidden>
+        <div class="room-pill">
+          <span class="room-label">Oda:</span>
+          <code id="topbar-room-code">------</code>
+          <button class="btn-icon" id="btn-copy-link" title="Davet Linkini Kopyala">🔗 Davet Et</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <span class="net-badge" id="net-status-badge" title="Bağlantı Durumu">
+          <span class="dot"></span>
+          <span id="net-status-text">Hazır</span>
+        </span>
+        <button class="btn-ghost" id="btn-rules" title="Oyun Kuralları">? Kurallar</button>
+        <button class="btn-icon" id="btn-sound" title="Sesi Aç / Kapat">🔊</button>
+        <button class="btn-ghost danger" id="btn-leave-room" hidden>Masadan Kalk</button>
+      </div>
+    </header>
+
+    <!-- Toast Notification Stack -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- VIEW 1: Home / Create or Join -->
+    <main id="view-home" class="view-home">
+      <section class="hero-card">
+        <div class="hero-copy">
+          <span class="eyebrow">Sunucusuz Online Masa · Tek Linkle Katılım</span>
+          <h1>Arkadaşlarını Topla,<br />Masayı Kur.</h1>
+          <p>
+            GitHub Pages üzerinde çalışan, kurulum ve üyelik gerektirmeyen 5 klasik oyun.
+            Oda aç, linki WhatsApp veya Discord'dan at; eksik koltukları akıllı botlarla tamamla!
+          </p>
+        </div>
+
+        <div class="join-create-grid">
+          <!-- Profile & Connection Box -->
+          <div class="panel setup-panel">
+            <label class="field">
+              <span>Takma Adın</span>
+              <input id="input-nickname" type="text" maxlength="16" placeholder="Örn: Ahmet, Zeynep..." autocomplete="off" />
+            </label>
+
+            <div class="tabs-row">
+              <button class="tab-btn active" data-tab="create">Yeni Masa Kur</button>
+              <button class="tab-btn" data-tab="join">Odaya Katıl</button>
+            </div>
+
+            <!-- Create Tab -->
+            <div id="tab-create" class="tab-pane active">
+              <label class="field">
+                <span>Başlangıç Oyunu</span>
+                <select id="select-initial-game">
+                  <option value="okey">🀄 Klasik Okey (4 Kişi / Botlu)</option>
+                  <option value="pisti">🃏 Pişti (2-4 Kişi)</option>
+                  <option value="batak">♠️ Batak — İhaleli / Koz Maça (4 Kişi)</option>
+                  <option value="blof">🎭 Blöf / Yalancı (2-6 Kişi)</option>
+                  <option value="papaz">👑 Papaz Kaçtı (2-6 Kişi)</option>
+                </select>
+              </label>
+
+              <label class="field">
+                <span>Bağlantı Modu</span>
+                <select id="select-transport">
+                  <option value="auto">Otomatik (WebRTC P2P + Bulut Röle Yedeği)</option>
+                  <option value="wss">Bulut Röle WSS (Mobil / CGNAT Uyumlu)</option>
+                  <option value="webrtc">Sadece Doğrudan P2P (WebRTC)</option>
+                  <option value="local">Tek Cihaz / Çoklu Sekme (Yerel Test)</option>
+                </select>
+              </label>
+
+              <button id="btn-create-room" class="btn-primary btn-lg">
+                ✨ Masa Oluştur ve Link Al
+              </button>
+            </div>
+
+            <!-- Join Tab -->
+            <div id="tab-join" class="tab-pane">
+              <label class="field">
+                <span>Oda Kodu veya Link</span>
+                <input id="input-room-code" type="text" maxlength="80" placeholder="Örn: KAHVE7 veya davet linki" autocomplete="off" />
+              </label>
+              <label class="field">
+                <span>Bağlantı Modu</span>
+                <select id="select-join-transport">
+                  <option value="auto">Otomatik (Önerilen)</option>
+                  <option value="wss">Bulut Röle WSS (Mobil Uyumlu)</option>
+                  <option value="webrtc">Sadece WebRTC P2P</option>
+                  <option value="local">Tek Cihaz / Çoklu Sekme (Yerel Test)</option>
+                </select>
+              </label>
+              <button id="btn-join-room" class="btn-primary btn-lg">
+                🚪 Masaya Otur
+              </button>
+            </div>
+          </div>
+
+          <!-- 5 Games Showcase -->
+          <div class="games-showcase" id="games-showcase"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- VIEW 2: Room Lobby -->
+    <main id="view-lobby" class="view-lobby" hidden>
+      <div class="lobby-layout">
+        <section class="panel lobby-main">
+          <div class="lobby-header">
+            <div>
+              <span class="eyebrow">Masa Lobisi</span>
+              <h2 id="lobby-title">Arkadaşlar Bekleniyor</h2>
+            </div>
+            <div class="invite-box">
+              <span class="invite-code" id="lobby-room-code">------</span>
+              <button class="btn-gold" id="btn-lobby-copy">🔗 Davet Linkini Kopyala</button>
+            </div>
+          </div>
+
+          <div class="game-picker" id="lobby-game-picker"></div>
+
+          <div class="game-options" id="lobby-game-options"></div>
+
+          <div class="seats-section">
+            <div class="seats-header">
+              <h3>Masadaki Oyuncular (<span id="seat-count">0</span>/<span id="seat-max">4</span>)</h3>
+              <div class="seat-controls" id="host-seat-controls" hidden>
+                <button class="btn-secondary" id="btn-add-bot">🤖 Bot Ekle</button>
+                <button class="btn-secondary" id="btn-fill-bots">⚡ Eksikleri Botla Doldur</button>
+              </div>
+            </div>
+            <div class="seats-grid" id="lobby-seats-grid"></div>
+          </div>
+
+          <div class="lobby-footer">
+            <p class="hint-text" id="lobby-hint"></p>
+            <button class="btn-primary btn-lg" id="btn-start-game" hidden>▶ Oyunu Başlat</button>
+          </div>
+        </section>
+
+        <aside class="panel chat-panel" id="lobby-chat-mount"></aside>
+      </div>
+    </main>
+
+    <!-- VIEW 3: Active Game Table -->
+    <main id="view-game" class="view-game" hidden>
+      <div class="game-layout">
+        <section class="felt-table" id="felt-table">
+          <!-- Opponents Ring -->
+          <div class="table-opponents" id="table-opponents"></div>
+
+          <!-- Center Arena (Deck, Discard, Tricks, Info) -->
+          <div class="table-center" id="table-center"></div>
+
+          <!-- Local Player Hand / Rack -->
+          <div class="table-player-area" id="table-player-area"></div>
+
+          <!-- Round / Game Over Overlay -->
+          <div class="table-overlay" id="table-overlay" hidden></div>
+        </section>
+
+        <!-- Collapsible Side Drawer (Scoreboard + Chat) -->
+        <aside class="game-sidebar" id="game-sidebar">
+          <div class="panel score-panel" id="game-score-panel"></div>
+          <div class="panel chat-panel" id="game-chat-mount"></div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Rules Modal -->
+    <div id="rules-modal" class="modal-backdrop" hidden>
+      <div class="modal-card">
+        <div class="modal-head">
+          <h3 id="rules-modal-title">Oyun Kuralları</h3>
+          <button class="btn-icon" id="btn-close-rules">✕</button>
+        </div>
+        <div class="modal-body" id="rules-modal-body"></div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
