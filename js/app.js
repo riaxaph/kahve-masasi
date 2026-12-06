@@ -677,6 +677,59 @@
     renderActiveGame();
   }
 
+  function moveOrInsertRackTile(slots, fromSlot, toSlot) {
+    if (fromSlot === toSlot || fromSlot < 0 || toSlot < 0 || fromSlot >= 28 || toSlot >= 28) return false;
+    const draggedId = slots[fromSlot];
+    if (!draggedId) return false;
+
+    slots[fromSlot] = null;
+    if (slots[toSlot] === null) {
+      slots[toSlot] = draggedId;
+      return true;
+    }
+
+    const rowStart = toSlot < 14 ? 0 : 14;
+    const rowEnd = rowStart + 13;
+
+    let rightEmpty = -1;
+    for (let i = toSlot + 1; i <= rowEnd; i++) {
+      if (slots[i] === null) {
+        rightEmpty = i;
+        break;
+      }
+    }
+
+    let leftEmpty = -1;
+    for (let i = toSlot - 1; i >= rowStart; i--) {
+      if (slots[i] === null) {
+        leftEmpty = i;
+        break;
+      }
+    }
+
+    const sameRowFromLeft = fromSlot >= rowStart && fromSlot < toSlot && leftEmpty >= fromSlot;
+    if (leftEmpty !== -1 && (sameRowFromLeft || rightEmpty === -1)) {
+      for (let i = leftEmpty; i < toSlot; i++) {
+        slots[i] = slots[i + 1];
+      }
+      slots[toSlot] = draggedId;
+      return true;
+    }
+
+    if (rightEmpty !== -1) {
+      for (let i = rightEmpty; i > toSlot; i--) {
+        slots[i] = slots[i - 1];
+      }
+      slots[toSlot] = draggedId;
+      return true;
+    }
+
+    // Target row is completely full (14 tiles): swap cleanly
+    slots[fromSlot] = slots[toSlot];
+    slots[toSlot] = draggedId;
+    return true;
+  }
+
   function applyClientSync(roomMeta, view) {
     state.clientRoom = roomMeta;
     state.gameView = view;
@@ -1195,15 +1248,73 @@
       e.preventDefault();
       slotEl.classList.remove('drop-hover');
       const toSlot = Number(slotEl.dataset.rackSlot);
-      if (toSlot !== dragFromSlot) {
-        const tmp = state.ui.okeyRackSlots[toSlot];
-        state.ui.okeyRackSlots[toSlot] = state.ui.okeyRackSlots[dragFromSlot];
-        state.ui.okeyRackSlots[dragFromSlot] = tmp;
+      if (moveOrInsertRackTile(state.ui.okeyRackSlots, dragFromSlot, toSlot)) {
         state.ui.selectedOkeyTileId = null;
         Sound.tile();
         renderActiveGame();
       }
       dragFromSlot = null;
+    });
+
+    // Touch drag support for mobile Okey rack (shift-insert, discard, finish)
+    let touchDragSlot = null;
+    let touchMoved = false;
+    felt.addEventListener('touchstart', (e) => {
+      const view = state.gameView;
+      if (!view || view.gameId !== 'okey') return;
+      const slotEl = e.target.closest('[data-rack-slot]');
+      if (!slotEl) return;
+      const idx = Number(slotEl.dataset.rackSlot);
+      if (!state.ui.okeyRackSlots[idx]) return;
+      touchDragSlot = idx;
+      touchMoved = false;
+    }, { passive: true });
+
+    felt.addEventListener('touchmove', () => {
+      if (touchDragSlot !== null) touchMoved = true;
+    }, { passive: true });
+
+    felt.addEventListener('touchend', (e) => {
+      if (touchDragSlot === null || !touchMoved) {
+        touchDragSlot = null;
+        return;
+      }
+      const touch = e.changedTouches[0];
+      if (!touch) {
+        touchDragSlot = null;
+        return;
+      }
+      const under = document.elementFromPoint(touch.clientX, touch.clientY);
+      const discardTarget = under?.closest('[data-drop-discard]');
+      const finishTarget = under?.closest('[data-drop-finish]');
+      const slotEl = under?.closest('[data-rack-slot]');
+      const fromSlot = touchDragSlot;
+      touchDragSlot = null;
+
+      if (discardTarget) {
+        const tid = state.ui.okeyRackSlots[fromSlot];
+        if (tid) {
+          state.ui.selectedOkeyTileId = null;
+          dispatchAction({ type: 'DISCARD', tileId: tid });
+        }
+        return;
+      }
+      if (finishTarget) {
+        const tid = state.ui.okeyRackSlots[fromSlot];
+        if (tid) {
+          state.ui.selectedOkeyTileId = null;
+          dispatchAction({ type: 'FINISH', tileId: tid });
+        }
+        return;
+      }
+      if (slotEl) {
+        const toSlot = Number(slotEl.dataset.rackSlot);
+        if (moveOrInsertRackTile(state.ui.okeyRackSlots, fromSlot, toSlot)) {
+          state.ui.selectedOkeyTileId = null;
+          Sound.tile();
+          renderActiveGame();
+        }
+      }
     });
 
     // Blöf rank select persistence
