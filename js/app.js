@@ -86,6 +86,7 @@
       'lobby-title', 'lobby-room-code', 'lobby-game-picker', 'lobby-game-options',
       'seat-count', 'seat-max', 'host-seat-controls', 'btn-add-bot', 'btn-fill-bots',
       'lobby-seats-grid', 'lobby-hint', 'btn-start-game', 'lobby-chat-mount',
+      'game-layout', 'game-sidebar', 'btn-toggle-drawer',
       'table-opponents', 'table-center', 'table-player-area', 'table-overlay',
       'game-score-panel', 'game-chat-mount', 'rules-modal', 'rules-modal-title',
       'rules-modal-body', 'btn-close-rules', 'brand-home'
@@ -136,6 +137,10 @@
     el['view-game'].hidden = name !== 'game';
     el['room-pill-wrap'].hidden = name === 'home';
     el['btn-leave-room'].hidden = name === 'home';
+    el['btn-toggle-drawer'].hidden = name !== 'game';
+    if (name === 'game' && el['game-sidebar']?.classList.contains('collapsed')) {
+      el['game-layout'].classList.add('sidebar-hidden');
+    }
   }
 
   function getNicknameOrDefault() {
@@ -186,6 +191,9 @@
   function appendChat(entry) {
     state.chatMessages.push(entry);
     if (state.chatMessages.length > 80) state.chatMessages.shift();
+    if (!entry.system && entry.sender !== state.nickname && !el['view-game']?.hidden && el['game-sidebar']?.classList.contains('collapsed')) {
+      showToast(`💬 ${entry.sender}: ${entry.text}`);
+    }
     renderChatPanels();
   }
 
@@ -874,6 +882,11 @@
       updateSoundButton();
     });
 
+    el['btn-toggle-drawer'].addEventListener('click', () => {
+      const collapsed = el['game-sidebar'].classList.toggle('collapsed');
+      el['game-layout'].classList.toggle('sidebar-hidden', collapsed);
+    });
+
     // Rules modal
     el['btn-rules'].addEventListener('click', () => {
       const gId = state.clientRoom?.gameId || state.selectedHomeGame || 'okey';
@@ -975,11 +988,13 @@
           dispatchAction({ type: 'SHOW_INDICATOR' });
           return;
         }
-        if (act === 'okey-discard') {
+        if (act === 'okey-discard' || act === 'okey-discard-zone') {
           if (state.ui.selectedOkeyTileId) {
             const tid = state.ui.selectedOkeyTileId;
             state.ui.selectedOkeyTileId = null;
             dispatchAction({ type: 'DISCARD', tileId: tid });
+          } else if (act === 'okey-discard-zone') {
+            showToast('Atmak için önce ıstakandan bir taş seç (veya sürükleyip buraya bırak).', 'info');
           }
           return;
         }
@@ -1094,7 +1109,7 @@
       }
     });
 
-    // Okey Rack Drag & Drop
+    // Okey Rack Drag & Drop (to rack slot, discard corner, or finish zone)
     let dragFromSlot = null;
     felt.addEventListener('dragstart', (e) => {
       const slotEl = e.target.closest('[data-rack-slot]');
@@ -1107,21 +1122,53 @@
     });
 
     felt.addEventListener('dragover', (e) => {
-      const slotEl = e.target.closest('[data-rack-slot]');
-      if (slotEl && dragFromSlot !== null) {
+      if (dragFromSlot === null) return;
+      const target = e.target.closest('[data-rack-slot], [data-drop-discard], [data-drop-finish]');
+      if (target) {
         e.preventDefault();
-        slotEl.classList.add('drop-hover');
+        target.classList.add('drop-hover');
       }
     });
 
     felt.addEventListener('dragleave', (e) => {
-      const slotEl = e.target.closest('[data-rack-slot]');
-      if (slotEl) slotEl.classList.remove('drop-hover');
+      const target = e.target.closest('[data-rack-slot], [data-drop-discard], [data-drop-finish]');
+      if (target) target.classList.remove('drop-hover');
     });
 
     felt.addEventListener('drop', (e) => {
+      if (dragFromSlot === null) return;
+      const discardTarget = e.target.closest('[data-drop-discard]');
+      const finishTarget = e.target.closest('[data-drop-finish]');
       const slotEl = e.target.closest('[data-rack-slot]');
-      if (!slotEl || dragFromSlot === null) return;
+
+      if (discardTarget) {
+        e.preventDefault();
+        discardTarget.classList.remove('drop-hover');
+        const tid = state.ui.okeyRackSlots[dragFromSlot];
+        dragFromSlot = null;
+        if (tid) {
+          state.ui.selectedOkeyTileId = null;
+          dispatchAction({ type: 'DISCARD', tileId: tid });
+        }
+        return;
+      }
+
+      if (finishTarget) {
+        e.preventDefault();
+        finishTarget.classList.remove('drop-hover');
+        const tid = state.ui.okeyRackSlots[dragFromSlot];
+        dragFromSlot = null;
+        if (tid) {
+          state.ui.selectedOkeyTileId = null;
+          dispatchAction({ type: 'FINISH', tileId: tid });
+        }
+        return;
+      }
+
+      if (!slotEl) {
+        dragFromSlot = null;
+        return;
+      }
       e.preventDefault();
       slotEl.classList.remove('drop-hover');
       const toSlot = Number(slotEl.dataset.rackSlot);

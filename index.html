@@ -15,7 +15,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/mqtt@5.10.3/dist/mqtt.min.js"
     onerror="this.onerror=null;this.src='https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js'"></script>
 
-  <!-- App Modules (Zero build step, works on GitHub Pages and file://) -->
+  <!-- App Modules -->
   <script defer src="./js/sound.js"></script>
   <script defer src="./js/cards.js"></script>
   <script defer src="./js/net.js"></script>
@@ -52,6 +52,7 @@
           <span class="dot"></span>
           <span id="net-status-text">Hazır</span>
         </span>
+        <button class="btn-icon" id="btn-toggle-drawer" hidden title="Skor ve Sohbet">💬 Skor &amp; Sohbet</button>
         <button class="btn-ghost" id="btn-rules" title="Oyun Kuralları">? Kurallar</button>
         <button class="btn-icon" id="btn-sound" title="Sesi Aç / Kapat">🔊</button>
         <button class="btn-ghost danger" id="btn-leave-room" hidden>Masadan Kalk</button>
@@ -74,7 +75,6 @@
         </div>
 
         <div class="join-create-grid">
-          <!-- Profile & Connection Box -->
           <div class="panel setup-panel">
             <label class="field">
               <span>Takma Adın</span>
@@ -86,7 +86,6 @@
               <button class="tab-btn" data-tab="join">Odaya Katıl</button>
             </div>
 
-            <!-- Create Tab -->
             <div id="tab-create" class="tab-pane active">
               <label class="field">
                 <span>Başlangıç Oyunu</span>
@@ -114,7 +113,6 @@
               </button>
             </div>
 
-            <!-- Join Tab -->
             <div id="tab-join" class="tab-pane">
               <label class="field">
                 <span>Oda Kodu veya Link</span>
@@ -135,7 +133,6 @@
             </div>
           </div>
 
-          <!-- 5 Games Showcase -->
           <div class="games-showcase" id="games-showcase"></div>
         </div>
       </section>
@@ -157,7 +154,6 @@
           </div>
 
           <div class="game-picker" id="lobby-game-picker"></div>
-
           <div class="game-options" id="lobby-game-options"></div>
 
           <div class="seats-section">
@@ -181,17 +177,17 @@
       </div>
     </main>
 
-    <!-- VIEW 3: Active Game Table -->
+    <!-- VIEW 3: Active Game Table (Full Spacious Felt Arena + Collapsible Drawer) -->
     <main id="view-game" class="view-game" hidden>
-      <div class="game-layout">
+      <div class="game-layout" id="game-layout">
         <section class="felt-table" id="felt-table">
-          <!-- Opponents Ring -->
-          <div class="table-opponents" id="table-opponents"></div>
+          <!-- Spatial Arena: Left / Top / Right Opponents + Corner Discards + Center -->
+          <div class="table-arena" id="table-arena">
+            <div class="table-opponents" id="table-opponents"></div>
+            <div class="table-center" id="table-center"></div>
+          </div>
 
-          <!-- Center Arena (Deck, Discard, Tricks, Info) -->
-          <div class="table-center" id="table-center"></div>
-
-          <!-- Local Player Hand / Rack -->
+          <!-- Local Player Hand / Rack at Bottom -->
           <div class="table-player-area" id="table-player-area"></div>
 
           <!-- Round / Game Over Overlay -->
@@ -199,7 +195,7 @@
         </section>
 
         <!-- Collapsible Side Drawer (Scoreboard + Chat) -->
-        <aside class="game-sidebar" id="game-sidebar">
+        <aside class="game-sidebar collapsed" id="game-sidebar">
           <div class="panel score-panel" id="game-score-panel"></div>
           <div class="panel chat-panel" id="game-chat-mount"></div>
         </aside>
