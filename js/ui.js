@@ -265,12 +265,13 @@
       return `
         <h4><span>Skor (Hedef ${view.options.targetScore})</span><span>${view.round}. El</span></h4>
         <table class="score-table">
-          <tr><th>Oyuncu</th><th class="num">Pişti</th><th class="num">Puan</th></tr>
+          <tr><th>Oyuncu</th><th class="num">Bu El</th><th class="num">Pişti</th><th class="num">Toplam</th></tr>
           ${view.players.map((p) => `
             <tr>
               <td>${escapeHtml(p.name)}${view.options.teamMode ? ` <small>(T${p.team + 1})</small>` : ''}</td>
+              <td class="num">+${p.roundPts || 0}</td>
               <td class="num">${p.pistiCount}</td>
-              <td class="num"><strong>${p.score}</strong></td>
+              <td class="num"><strong>${p.liveTotal ?? p.score}</strong></td>
             </tr>`).join('')}
         </table>`;
     }
@@ -420,7 +421,7 @@
         const isTurn = activeGame && p.id === view.turnPlayerId;
         let meta = `<span>${p.cardCount} kart</span>`;
         if (view.gameId === 'batak') meta = `<span class="pod-badge">${p.tricksWon}/${p.bid ?? '-'} el</span><span>${p.score}p</span>`;
-        if (view.gameId === 'pisti') meta = `<span class="pod-badge">${p.score}p</span><span>${p.cardCount} el</span><span title="Toplanan kart">🂠 ${p.capturedCount}</span>`;
+        if (view.gameId === 'pisti') meta = `<span class="pod-badge">${p.liveTotal ?? p.score}p</span><span>${p.cardCount} el</span><span title="Toplanan kart">🂠 ${p.capturedCount}</span>`;
         if (view.gameId === 'blof') meta = p.passed ? `<span class="pod-badge">PAS</span><span>${p.cardCount} kart</span>` : `<span>${p.cardCount} kart</span>`;
         const miniCount = Math.min(p.cardCount, 7);
         const miniBacks = Array.from({ length: miniCount }, () => '<div class="mini-card-back"></div>').join('');
@@ -482,7 +483,8 @@
       const stack = view.visiblePile && view.visiblePile.length > 0
         ? view.visiblePile
         : (view.topCard ? [{ faceDown: false, card: view.topCard }] : []);
-      const stackWidth = Math.max(76, 72 + (stack.length - 1) * 18);
+      const stepX = 28;
+      const stackWidth = Math.max(76, 72 + (stack.length - 1) * stepX);
       const stackHtml = stack.length > 0
         ? `<div class="pisti-pile-stack" style="width:${stackWidth}px;">
             ${stack.map((item, idx) => {
@@ -492,7 +494,7 @@
                 faceDown: item.faceDown,
                 specialTag: !item.faceDown ? getSpecialTag('pisti', item.card) : '',
                 extraClass: throwCls,
-                style: `left:${idx * 18}px;top:${idx}px;z-index:${idx + 1};`
+                style: `left:${idx * stepX}px;top:${idx * 2}px;z-index:${idx + 1};`
               });
             }).join('')}
           </div>`
@@ -679,13 +681,14 @@
         })
       ).join('');
 
-      const closedLayers = Math.min(3, me.capturedCount);
-      const closedStackHtml = me.capturedCount > 0
+      const closedCapturedCount = Math.max(0, me.capturedCount - me.pistiCount * 2);
+      const closedLayers = Math.min(3, closedCapturedCount);
+      const closedStackHtml = closedCapturedCount > 0
         ? `<div class="captured-closed-stack">
             ${Array.from({ length: closedLayers }, (_, idx) =>
               `<div class="card-visual back mini" style="left:${idx * 4}px;top:${idx * 2}px;z-index:${idx + 1};"></div>`
             ).join('')}
-            <span class="captured-count-badge">${me.capturedCount}</span>
+            <span class="captured-count-badge">${closedCapturedCount}</span>
           </div>`
         : `<div class="captured-closed-empty">0</div>`;
 
@@ -701,9 +704,9 @@
       playerHtml = `
         <div class="player-controls-bar">
           <div class="controls-left">
-            <span class="pod-badge">Toplanan: ${me.capturedCount} · Pişti: ${me.pistiCount}</span>
+            <span class="pod-badge">Toplam Kart: ${me.capturedCount} · Bu El: +${me.roundPts || 0}p</span>
           </div>
-          ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span><span>${isMyTurn ? 'Sıra Sende' : 'Bekliyor'}</span>`, isMyTurn && activeGame)}
+          ${renderSeatBadge(me, `<span class="pod-badge">${me.liveTotal ?? me.score}p</span><span>${isMyTurn ? 'Sıra Sende' : 'Bekliyor'}</span>`, isMyTurn && activeGame)}
           <div class="controls-right"></div>
         </div>
         <div class="cards-hand-wrap">
@@ -712,11 +715,11 @@
             <div class="pisti-side-tray">
               <div class="pisti-tray-block">
                 ${closedStackHtml}
-                <small>Toplanan</small>
+                <small>Alınan (Kapalı)</small>
               </div>
               <div class="pisti-tray-block">
                 ${openPistisHtml}
-                <small>Piştiler (${me.pistiCount})</small>
+                <small>Piştiler (Açık · ${me.pistiCount})</small>
               </div>
             </div>
           </div>

@@ -17,6 +17,7 @@
         seat: i,
         team: teamMode ? (i % 2) : i,
         score: 0,
+        lastRoundPts: 0,
         hand: [],
         captured: [],
         pistiCount: 0,
@@ -64,6 +65,7 @@
       p.pistiCount = 0;
       p.valePistiCount = 0;
       p.pistiCards = [];
+      p.lastRoundPts = 0;
     }
     dealFourEach(state);
     state.turnIndex = (state.dealerIndex + 1) % state.players.length;
@@ -112,7 +114,10 @@
       else if (teams[1].cardCount > teams[0].cardCount) teams[1].pts += 3;
 
       for (const t of teams) {
-        for (const m of t.members) m.score += t.pts;
+        for (const m of t.members) {
+          m.score += t.pts;
+          m.lastRoundPts = t.pts;
+        }
         roundBreakdown.push({
           name: t.label,
           cardCount: t.cardCount,
@@ -132,6 +137,7 @@
           pts += 3;
         }
         p.score += pts;
+        p.lastRoundPts = pts;
         roundBreakdown.push({
           name: p.name,
           cardCount: p.captured.length,
@@ -295,19 +301,30 @@
       lastEvent: state.lastEvent,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,
-      players: state.players.map((p) => ({
-        id: p.id,
-        name: p.name,
-        isBot: p.isBot,
-        seat: p.seat,
-        team: p.team,
-        score: p.score,
-        cardCount: p.hand.length,
-        capturedCount: p.captured.length,
-        pistiCount: p.pistiCount + p.valePistiCount,
-        pistiCards: p.pistiCards,
-        hand: p.id === viewerId ? p.hand : undefined
-      }))
+      players: state.players.map((p) => {
+        const teamMembers = state.options.teamMode ? state.players.filter((m) => m.team === p.team) : [p];
+        const roundPts = state.phase === 'playing'
+          ? teamMembers.reduce((sum, m) => sum + scoreCapturedCards(m.captured, m.pistiCount, m.valePistiCount), 0)
+          : p.lastRoundPts;
+        const liveTotal = state.phase === 'playing'
+          ? (p.score + roundPts)
+          : p.score;
+        return {
+          id: p.id,
+          name: p.name,
+          isBot: p.isBot,
+          seat: p.seat,
+          team: p.team,
+          score: p.score,
+          roundPts,
+          liveTotal,
+          cardCount: p.hand.length,
+          capturedCount: p.captured.length,
+          pistiCount: p.pistiCount + p.valePistiCount,
+          pistiCards: p.pistiCards,
+          hand: p.id === viewerId ? p.hand : undefined
+        };
+      })
     };
   }
 
