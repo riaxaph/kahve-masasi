@@ -64,8 +64,11 @@
       okeyLastRound: 0,
       selectedBlofIds: [],
       blofRank: 'A',
-      lastPistiDealSeq: 0,
-      lastPistiPlaySeq: 0,
+      lastAnimGameId: null,
+      lastAnimDealSeq: 0,
+      lastAnimPlaySeq: 0,
+      animateDeal: false,
+      animateMove: false,
       animatePistiDeal: false,
       animatePistiThrow: false
     },
@@ -73,6 +76,8 @@
     botTimer: null,
     auxTimer: null,
     helloRetryTimer: null,
+    guestPingTimer: null,
+    hostWatchdogTimer: null,
     timerEpoch: 0,
     lastTurnPlayerId: null
   };
@@ -241,6 +246,18 @@
     });
     state.session.startHost({ roomCode: code, mode, selfId: state.selfId });
 
+    clearInterval(state.hostWatchdogTimer);
+    state.hostWatchdogTimer = setInterval(() => {
+      const room = state.hostRoom;
+      if (!room) return;
+      const now = Date.now();
+      for (const p of room.players) {
+        if (!p.isBot && p.id !== state.selfId && p.connected && p.lastSeen && now - p.lastSeen > 13000) {
+          activateTempBotForPlayer(room, p.id);
+        }
+      }
+    }, 3000);
+
     hostBroadcastSystemChat(`${nick} masayı açtı! Davet linkini paylaşarak arkadaşlarını çağırabilirsin.`);
     hostSyncAll();
     switchView('lobby');
@@ -293,6 +310,12 @@
         state.session.sendToHost({ type: 'HELLO', playerId: state.selfId, name: nick });
       }
     }, 2000);
+    clearInterval(state.guestPingTimer);
+    state.guestPingTimer = setInterval(() => {
+      if (state.session && state.session.activeTransport) {
+        state.session.sendToHost({ type: 'PING', playerId: state.selfId });
+      }
+    }, 4000);
     showToast(`${code} odasına bağlanılıyor...`);
   }
 
@@ -301,6 +324,8 @@
     clearTimeout(state.botTimer);
     clearTimeout(state.auxTimer);
     clearInterval(state.helloRetryTimer);
+    clearInterval(state.guestPingTimer);
+    clearInterval(state.hostWatchdogTimer);
     if (state.session) {
       if (!state.isHost && state.session.activeTransport) {
         try { state.session.sendToHost({ type: 'BYE', playerId: state.selfId }); } catch (_) {}
@@ -317,8 +342,11 @@
     state.ui.okeyRackSlots = new Array(28).fill(null);
     state.ui.okeyLastRound = 0;
     state.ui.selectedBlofIds = [];
-    state.ui.lastPistiDealSeq = 0;
-    state.ui.lastPistiPlaySeq = 0;
+    state.ui.lastAnimGameId = null;
+    state.ui.lastAnimDealSeq = 0;
+    state.ui.lastAnimPlaySeq = 0;
+    state.ui.animateDeal = false;
+    state.ui.animateMove = false;
     state.ui.animatePistiDeal = false;
     state.ui.animatePistiThrow = false;
 
@@ -378,30 +406,88 @@
     }
   }
 
+  function activateTempBotForPlayer(room, playerId) {
+    if (!room) return;
+    const p = room.players.find((x) => x.id === playerId);
+    if (!p || p.isBot || !p.connected) return;
+    p.connected = false;
+
+    if (room.gameState) {
+      const gp = room.gameState.players.find((x) => x.id === playerId);
+      if (gp) {
+        gp.baseName = gp.baseName || gp.name;
+        gp.isBot = true;
+        gp.tempBot = true;
+        gp.name = `${gp.baseName} (Bot)`;
+      }
+      hostBroadcastSystemChat(`${p.name} masadan düştü — geri gelene kadar yerine bot oynayacak.`);
+      hostSyncAll();
+      scheduleHostAutomation();
+    } else {
+      hostBroadcastSystemChat(`${p.name} bağlantısı koptu.`);
+      hostSyncAll();
+    }
+  }
+
+  function reclaimSeatForPlayer(room, oldId, newId, nick) {
+    const p = room.players.find((x) => x.id === oldId);
+    if (!p) return false;
+    const wasDisconnected = !p.connected;
+    p.id = newId;
+    p.name = nick;
+    p.connected = true;
+    p.lastSeen = Date.now();
+
+    if (room.gameState) {
+      const gp = room.gameState.players.find((x) => x.id === oldId);
+      if (gp) {
+        gp.id = newId;
+        gp.name = nick;
+        gp.baseName = nick;
+        gp.isBot = false;
+        gp.tempBot = false;
+      }
+      if (room.gameState.lastDrawnByPlayerId === oldId) {
+        room.gameState.lastDrawnByPlayerId = newId;
+      }
+    }
+
+    if (wasDisconnected) {
+      hostBroadcastSystemChat(`${nick} tekrar bağlandı ve yerini devraldı!`);
+      scheduleHostAutomation();
+    }
+    return true;
+  }
+
   function hostHandleDisconnect(clientId) {
     const room = state.hostRoom;
     if (!room) return;
-    const p = room.players.find((x) => x.id === clientId);
-    if (!p) return;
-    p.connected = false;
-    hostBroadcastSystemChat(`${p.name} bağlantısı koptu.`);
-    hostSyncAll();
+    activateTempBotForPlayer(room, clientId);
   }
 
   function hostHandleMessage(clientId, msg) {
     const room = state.hostRoom;
     if (!room || !msg) return;
 
+    const senderRec = room.players.find((p) => p.id === (msg.playerId || clientId));
+    if (senderRec) senderRec.lastSeen = Date.now();
+
+    if (msg.type === 'PING') {
+      return;
+    }
+
     if (msg.type === 'HELLO') {
       const pid = msg.playerId || clientId;
       const nick = String(msg.name || 'Misafir').trim().slice(0, 16) || 'Misafir';
-      const existing = room.players.find((p) => p.id === pid);
+      const existingById = room.players.find((p) => p.id === pid);
+      const disconnectedByName = !existingById && room.gameState
+        ? room.players.find((p) => !p.isBot && !p.connected && p.name.toLowerCase() === nick.toLowerCase())
+        : null;
 
-      if (existing) {
-        const wasDisconnected = !existing.connected;
-        existing.name = nick;
-        existing.connected = true;
-        if (wasDisconnected) hostBroadcastSystemChat(`${nick} tekrar bağlandı.`);
+      if (existingById) {
+        reclaimSeatForPlayer(room, existingById.id, pid, nick);
+      } else if (disconnectedByName) {
+        reclaimSeatForPlayer(room, disconnectedByName.id, pid, nick);
       } else {
         const meta = UI.GAME_META[room.gameId];
         if (room.gameState) {
@@ -412,7 +498,7 @@
           state.session.sendToClient(clientId, { type: 'ERROR', message: 'Masa şu an dolu!' });
           return;
         }
-        room.players.push({ id: pid, name: nick, isBot: false, connected: true });
+        room.players.push({ id: pid, name: nick, isBot: false, connected: true, lastSeen: Date.now() });
         hostBroadcastSystemChat(`${nick} masaya katıldı!`);
         Sound.notify();
       }
@@ -424,15 +510,14 @@
     }
 
     if (msg.type === 'BYE') {
-      const idx = room.players.findIndex((p) => p.id === (msg.playerId || clientId));
+      const targetId = msg.playerId || clientId;
+      const idx = room.players.findIndex((p) => p.id === targetId);
       if (idx !== -1 && !room.gameState) {
         const [removed] = room.players.splice(idx, 1);
         hostBroadcastSystemChat(`${removed.name} masadan ayrıldı.`);
         hostSyncAll();
       } else if (idx !== -1) {
-        room.players[idx].connected = false;
-        hostBroadcastSystemChat(`${room.players[idx].name} masadan ayrıldı.`);
-        hostSyncAll();
+        activateTempBotForPlayer(room, targetId);
       }
       return;
     }
@@ -752,15 +837,19 @@
       state.lastTurnPlayerId = view.turnPlayerId;
 
       if (view.gameId === 'okey') syncOkeyRack(view);
-      if (view.gameId === 'pisti') {
-        state.ui.animatePistiDeal = view.dealSeq !== state.ui.lastPistiDealSeq;
-        state.ui.animatePistiThrow = view.playSeq !== state.ui.lastPistiPlaySeq;
-        state.ui.lastPistiDealSeq = view.dealSeq;
-        state.ui.lastPistiPlaySeq = view.playSeq;
-      } else {
-        state.ui.animatePistiDeal = false;
-        state.ui.animatePistiThrow = false;
-      }
+
+      const curDealSeq = view.dealSeq ?? view.round ?? 0;
+      const curPlaySeq = view.actionSeq ?? view.playSeq ?? 0;
+      const gameChanged = view.gameId !== state.ui.lastAnimGameId;
+
+      state.ui.animateDeal = gameChanged || curDealSeq !== state.ui.lastAnimDealSeq;
+      state.ui.animateMove = !state.ui.animateDeal && curPlaySeq !== state.ui.lastAnimPlaySeq;
+      state.ui.animatePistiDeal = view.gameId === 'pisti' && state.ui.animateDeal;
+      state.ui.animatePistiThrow = view.gameId === 'pisti' && state.ui.animateMove;
+      state.ui.lastAnimGameId = view.gameId;
+      state.ui.lastAnimDealSeq = curDealSeq;
+      state.ui.lastAnimPlaySeq = curPlaySeq;
+
       if (view.gameId === 'blof') {
         const myIds = new Set((view.players.find((p) => p.id === state.selfId)?.hand || []).map((c) => c.id));
         state.ui.selectedBlofIds = state.ui.selectedBlofIds.filter((id) => myIds.has(id));
@@ -768,10 +857,13 @@
 
       switchView('game');
       renderActiveGame();
+      state.ui.animateDeal = false;
+      state.ui.animateMove = false;
       state.ui.animatePistiDeal = false;
       state.ui.animatePistiThrow = false;
     } else {
       state.lastTurnPlayerId = null;
+      state.ui.lastAnimGameId = null;
       switchView('lobby');
       renderLobby();
     }
@@ -1380,5 +1472,10 @@
     bindDom();
     initEventListeners();
     checkInviteParams();
+    window.addEventListener('beforeunload', () => {
+      if (state.session && !state.isHost && state.session.activeTransport) {
+        try { state.session.sendToHost({ type: 'BYE', playerId: state.selfId }); } catch (_) {}
+      }
+    });
   });
 })(typeof globalThis !== 'undefined' ? globalThis : window);

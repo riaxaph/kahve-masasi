@@ -25,6 +25,9 @@
       lastClaim: null, // { playerIndex, playerName, count, rank, cards }
       lastReveal: null,
       pendingWinnerIndex: null,
+      dealSeq: 0,
+      playSeq: 0,
+      lastMove: null,
       lastActionText: '',
       winnerInfo: null
     };
@@ -34,6 +37,8 @@
 
   function startRound(state) {
     state.round += 1;
+    state.dealSeq += 1;
+    state.lastMove = { seq: state.playSeq, type: 'deal' };
     const deckCount = state.players.length >= 5 ? 2 : 1;
     const deck = Cards.shuffle(Cards.createDeck(deckCount));
 
@@ -225,6 +230,8 @@
       state.pile.push(...chosen);
       state.declaredRank = rank;
       state.lastReveal = null;
+      state.playSeq += 1;
+      state.lastMove = { seq: state.playSeq, type: 'play', playerIndex: pIdx, playerName: player.name, count: chosen.length, rank };
       for (const p of state.players) p.passed = false;
       state.lastClaim = {
         playerIndex: pIdx,
@@ -343,6 +350,9 @@
       lastReveal: state.lastReveal,
       pendingWinnerIndex: state.pendingWinnerIndex,
       pendingWinnerId: state.pendingWinnerIndex !== null ? state.players[state.pendingWinnerIndex]?.id : null,
+      dealSeq: state.dealSeq,
+      playSeq: state.playSeq,
+      lastMove: state.lastMove,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,
       players: state.players.map((p) => ({

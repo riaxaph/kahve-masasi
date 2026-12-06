@@ -1810,6 +1810,189 @@ button:disabled {
   width: 100%;
   text-align: center;
   box-shadow: var(--shadow-lg);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.overlay-card.overlay-card-wide {
+  max-width: 840px;
+}
+
+.winner-finish-badge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.18);
+  border: 1px solid #34d399;
+  color: #a7f3d0;
+  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.winner-finish-badge.special {
+  background: rgba(250, 204, 21, 0.22);
+  border-color: #fbbf24;
+  color: #fef08a;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.35);
+}
+
+.winner-istaka-showcase {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08) 0%, transparent 25%),
+    linear-gradient(180deg, #4b2411 0%, #2d1307 70%, #1b0a03 100%);
+  border: 2.5px solid #d4a642;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow:
+    inset 0 0 0 1px rgba(251, 224, 130, 0.55),
+    inset 0 8px 18px rgba(0, 0, 0, 0.55),
+    0 10px 24px rgba(0, 0, 0, 0.55);
+  overflow-x: auto;
+}
+
+.winner-melds-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+}
+
+.winner-meld {
+  display: flex;
+  gap: 0;
+}
+
+.winner-meld .okey-tile,
+.winner-final-box .okey-tile {
+  width: 44px;
+  height: 64px;
+  cursor: default;
+}
+
+.winner-meld .okey-tile .tile-num,
+.winner-final-box .okey-tile .tile-num {
+  font-size: 1.28rem;
+}
+
+.winner-final-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border-left: 2px dashed rgba(251, 224, 130, 0.45);
+}
+
+.winner-final-box small {
+  color: #fde68a;
+  font-weight: 700;
+  font-size: 0.72rem;
+}
+
+/* Move Badges, Draw Pulses & Directional Throw/Deal/Draw Animations */
+.seat-move-toast {
+  background: rgba(15, 23, 42, 0.94);
+  border: 1.5px solid var(--gold);
+  color: #fef08a;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  white-space: nowrap;
+  animation: moveToastPop 0.35s cubic-bezier(0.2, 1.3, 0.35, 1) both;
+}
+
+.draw-fly-chip {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #064e3b;
+  color: #a7f3d0;
+  border: 1px solid #34d399;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  z-index: 9;
+  animation: flyChipUp 0.6s ease-out both;
+}
+
+.deck-draw-pulse {
+  animation: deckPulse 0.45s ease-out;
+}
+
+.corner-discard.draw-flash {
+  box-shadow: 0 0 22px rgba(52, 211, 153, 0.75);
+  border-color: #34d399;
+}
+
+.okey-tile.anim-deal {
+  animation: tileDealIn 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  animation-delay: var(--deal-delay, 0ms);
+}
+
+.okey-tile.anim-draw-in,
+.card-visual.anim-draw-in {
+  animation: drawInPop 0.45s cubic-bezier(0.18, 1.25, 0.32, 1) both;
+  box-shadow: 0 0 18px rgba(52, 211, 153, 0.8), 0 4px 10px rgba(0, 0, 0, 0.45);
+}
+
+.anim-throw-bottom { animation: throwFromBottom 0.32s cubic-bezier(0.2, 0.88, 0.3, 1) both; }
+.anim-throw-top { animation: throwFromTop 0.32s cubic-bezier(0.2, 0.88, 0.3, 1) both; }
+.anim-throw-left { animation: throwFromLeft 0.32s cubic-bezier(0.2, 0.88, 0.3, 1) both; }
+.anim-throw-right { animation: throwFromRight 0.32s cubic-bezier(0.2, 0.88, 0.3, 1) both; }
+
+@keyframes tileDealIn {
+  from { opacity: 0; transform: translateY(-28px) scale(0.84); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes drawInPop {
+  0% { opacity: 0.2; transform: translateY(-38px) scale(1.16); }
+  70% { opacity: 1; transform: translateY(3px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes throwFromBottom {
+  from { opacity: 0.3; transform: translateY(44px) scale(1.16); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes throwFromTop {
+  from { opacity: 0.3; transform: translateY(-44px) scale(1.16); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes throwFromLeft {
+  from { opacity: 0.3; transform: translateX(-44px) scale(1.16); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes throwFromRight {
+  from { opacity: 0.3; transform: translateX(44px) scale(1.16); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes moveToastPop {
+  from { opacity: 0; transform: translateY(8px) scale(0.82); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes flyChipUp {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.85); }
+  35% { opacity: 1; transform: translate(-50%, -4px) scale(1.04); }
+  100% { opacity: 1; transform: translate(-50%, -8px) scale(1); }
+}
+
+@keyframes deckPulse {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.08); }
+  100% { transform: scale(1); }
 }
 
 .overlay-card h2 {

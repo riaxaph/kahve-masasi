@@ -44,6 +44,11 @@
       targetIndex: 1,
       phase: 'playing', // 'playing' | 'round_over'
       discardCount: 0,
+      dealSeq: 0,
+      playSeq: 0,
+      lastMove: null,
+      lastDrawnByPlayerId: null,
+      lastDrawnCardId: null,
       lastEvent: null,
       lastActionText: '',
       winnerInfo: null
@@ -90,6 +95,10 @@
 
   function startRound(state) {
     state.round += 1;
+    state.dealSeq += 1;
+    state.lastMove = { seq: state.playSeq, type: 'deal' };
+    state.lastDrawnByPlayerId = null;
+    state.lastDrawnCardId = null;
     const deck = Cards.shuffle(createPapazDeck());
     for (const p of state.players) {
       p.hand = [];
@@ -166,6 +175,17 @@
 
       if (player.hand.length === 0) player.safe = true;
 
+      state.playSeq += 1;
+      state.lastDrawnByPlayerId = player.id;
+      state.lastDrawnCardId = matchedPair ? null : drawn.id;
+      state.lastMove = {
+        seq: state.playSeq,
+        type: matchedPair ? 'pair' : 'draw',
+        playerIndex: pIdx,
+        fromIndex: state.targetIndex,
+        playerName: player.name,
+        targetName: target.name
+      };
       state.lastEvent = {
         drawerName: player.name,
         targetName: target.name,
@@ -204,6 +224,10 @@
       targetIndex: state.targetIndex,
       targetPlayerId: state.targetIndex !== null ? state.players[state.targetIndex]?.id : null,
       discardCount: state.discardCount,
+      dealSeq: state.dealSeq,
+      playSeq: state.playSeq,
+      lastMove: state.lastMove,
+      myDrawnCardId: state.lastDrawnByPlayerId === viewerId ? state.lastDrawnCardId : null,
       lastEvent: state.lastEvent,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,

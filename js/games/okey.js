@@ -59,25 +59,46 @@
     }
 
     let wildCount = 0;
+    const wildTiles = [];
     const normals = [];
+    const buckets = COLORS.map(() => Array.from({ length: 14 }, () => []));
     for (const t of tiles) {
       const eff = effectiveValues(t, okeySpec);
-      if (eff.wild) wildCount++;
-      else normals.push({ color: eff.color, number: eff.number });
+      if (eff.wild) {
+        wildCount++;
+        wildTiles.push(t);
+      } else {
+        normals.push({ color: eff.color, number: eff.number, tile: t });
+        buckets[COLORS.indexOf(eff.color)][eff.number].push(t);
+      }
     }
 
     // 1) Check Çifte (7 pairs)
     const countMap = new Map();
     for (const n of normals) {
       const k = `${n.color}:${n.number}`;
-      countMap.set(k, (countMap.get(k) || 0) + 1);
+      if (!countMap.has(k)) countMap.set(k, []);
+      countMap.get(k).push(n.tile);
     }
     let unpaired = 0;
-    for (const c of countMap.values()) {
-      if (c % 2 === 1) unpaired++;
+    for (const arr of countMap.values()) {
+      if (arr.length % 2 === 1) unpaired++;
     }
     if (unpaired <= wildCount && (wildCount - unpaired) % 2 === 0) {
-      return { valid: true, type: 'cifte', label: 'Çifte Bitti (7 Çift)!' };
+      const cifteGroups = [];
+      const wPool = wildTiles.slice();
+      for (const arr of countMap.values()) {
+        for (let i = 0; i + 1 < arr.length; i += 2) {
+          cifteGroups.push([arr[i], arr[i + 1]]);
+        }
+        if (arr.length % 2 === 1 && wPool.length > 0) {
+          cifteGroups.push([arr[arr.length - 1], wPool.pop()]);
+        }
+      }
+      while (wPool.length >= 2) {
+        cifteGroups.push([wPool.pop(), wPool.pop()]);
+      }
+      return { valid: true, type: 'cifte', label: 'Çifte Bitti (7 Çift)!', groups: cifteGroups };
     }
 
     // 2) Normal partition: build indexed counts by color (0..3) & number (1..13)
@@ -102,6 +123,8 @@
       }
       return null;
     }
+
+    const solutionPlan = [];
 
     function solve(wildsLeft) {
       const first = firstTile();
@@ -142,14 +165,18 @@
           const ok = solve(wildsLeft - sub.wNeeded);
           grid[c][num]++;
           for (const col of sub.chosen) grid[col][num]++;
-          if (ok) return true;
+          if (ok) {
+            const items = [{ c, num }, ...sub.chosen.map((col) => ({ c: col, num }))];
+            for (let w = 0; w < sub.wNeeded; w++) items.push('wild');
+            solutionPlan.push(items);
+            return true;
+          }
         }
       }
 
       // Option B: Same-color consecutive run of length >= 3 containing (c, num)
       // Valid sequences are slices of [1..13, 1] (length 14, max run length 13)
       const seq = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 1];
-      // Find positions in seq where seq[pos] === num
       const positions = [];
       for (let i = 0; i < seq.length; i++) {
         if (seq[i] === num) positions.push(i);
@@ -165,22 +192,27 @@
             if (triedSlices.has(key)) continue;
             triedSlices.add(key);
 
-            // Check missing tiles in [start..end]
             let wNeeded = 0;
             const takeNums = [];
+            const seqSlots = [];
             for (let k = start; k <= end; k++) {
               const val = seq[k];
               if (grid[c][val] > 0) {
                 takeNums.push(val);
+                seqSlots.push({ c, num: val });
               } else {
                 wNeeded++;
+                seqSlots.push('wild');
               }
             }
             if (wNeeded <= wildsLeft) {
               for (const val of takeNums) grid[c][val]--;
               const ok = solve(wildsLeft - wNeeded);
               for (const val of takeNums) grid[c][val]++;
-              if (ok) return true;
+              if (ok) {
+                solutionPlan.push(seqSlots);
+                return true;
+              }
             }
           }
         }
@@ -190,7 +222,11 @@
     }
 
     if (solve(wildCount)) {
-      return { valid: true, type: 'normal', label: 'El Bitti!' };
+      const wPool = wildTiles.slice();
+      const groups = solutionPlan.reverse().map((meld) =>
+        meld.map((slot) => (slot === 'wild' ? wPool.pop() : buckets[slot.c][slot.num].pop()))
+      );
+      return { valid: true, type: 'normal', label: 'Normal Bitti!', groups };
     }
     return { valid: false, reason: 'Taşların geçerli 3+ seri veya per gruplarına ayrılmıyor.' };
   }
@@ -305,6 +341,11 @@
       deck: [],
       gosterge: null,
       okeySpec: null,
+      dealSeq: 0,
+      actionSeq: 0,
+      lastMove: null,
+      lastDrawnByPlayerId: null,
+      lastDrawnTileId: null,
       lastActionText: '',
       winnerInfo: null
     };
@@ -314,6 +355,11 @@
 
   function startRound(state) {
     state.round += 1;
+    state.dealSeq += 1;
+    state.actionSeq += 1;
+    state.lastMove = { seq: state.actionSeq, type: 'deal', playerIndex: 0 };
+    state.lastDrawnByPlayerId = null;
+    state.lastDrawnTileId = null;
     let deck = Cards.shuffle(createOkeyDeck());
     // Pick non-fake gosterge
     const gIdx = deck.findIndex((t) => !t.isFake);
@@ -411,6 +457,10 @@
       const drawn = state.deck.pop();
       player.hand.push(drawn);
       state.phase = 'discard';
+      state.actionSeq += 1;
+      state.lastDrawnByPlayerId = player.id;
+      state.lastDrawnTileId = drawn.id;
+      state.lastMove = { seq: state.actionSeq, type: 'draw_deck', playerIndex: pIdx, playerName: player.name };
       state.lastActionText = `${player.name} ortadan taş çekti.`;
       return { ok: true, event: 'draw' };
     }
@@ -425,6 +475,17 @@
       const taken = prevPlayer.discardPile.pop();
       player.hand.push(taken);
       state.phase = 'discard';
+      state.actionSeq += 1;
+      state.lastDrawnByPlayerId = player.id;
+      state.lastDrawnTileId = taken.id;
+      state.lastMove = {
+        seq: state.actionSeq,
+        type: 'draw_discard',
+        playerIndex: pIdx,
+        fromIndex: prevIdx,
+        playerName: player.name,
+        tile: taken
+      };
       state.lastActionText = `${player.name}, ${prevPlayer.name} adlı oyuncunun attığı taşı aldı.`;
       return { ok: true, event: 'draw' };
     }
@@ -437,6 +498,16 @@
       player.discardPile.push(thrown);
       state.turnIndex = (state.turnIndex + 1) % state.players.length;
       state.phase = 'draw';
+      state.actionSeq += 1;
+      state.lastDrawnByPlayerId = null;
+      state.lastDrawnTileId = null;
+      state.lastMove = {
+        seq: state.actionSeq,
+        type: 'discard',
+        playerIndex: pIdx,
+        playerName: player.name,
+        tile: thrown
+      };
       state.lastActionText = `${player.name}, ${COLOR_LABELS_TR[thrown.color]} ${thrown.isFake ? '' : thrown.number} attı.`;
       return { ok: true, event: 'discard' };
     }
@@ -459,6 +530,11 @@
       if (discardedOkey) penalty *= 2;
       if (penalty > 4) penalty = 4;
 
+      let finishLabel = 'Normal Bitti';
+      if (check.type === 'cifte' && discardedOkey) finishLabel = 'Çifte + Okey Atarak Bitti!';
+      else if (discardedOkey) finishLabel = 'Okey Atarak Bitti!';
+      else if (check.type === 'cifte') finishLabel = 'Çifte Bitti (7 Çift)!';
+
       for (const other of state.players) {
         if (other.id !== player.id) {
           other.score = Math.max(0, other.score - penalty);
@@ -467,22 +543,29 @@
 
       const someoneZero = state.players.some((p) => p.score <= 0);
       state.phase = someoneZero ? 'match_over' : 'round_over';
+      state.actionSeq += 1;
+      state.lastDrawnByPlayerId = null;
+      state.lastDrawnTileId = null;
+      state.lastMove = { seq: state.actionSeq, type: 'finish', playerIndex: pIdx, playerName: player.name, tile: finalTile };
       const sortedByScore = state.players.slice().sort((a, b) => b.score - a.score);
       state.winnerInfo = {
         winnerId: player.id,
         winnerName: player.name,
-        finishType: check.label,
+        finishType: finishLabel,
+        finishKind: check.type,
         discardedOkey,
+        finalTile,
         penalty,
         matchOver: someoneZero,
         championName: sortedByScore[0].name,
         title: someoneZero
           ? `Maç Bitti! Şampiyon: ${sortedByScore[0].name}`
-          : `${player.name} — ${check.label}`,
-        detail: `${discardedOkey ? 'Okey atarak bitti! ' : ''}Rakiplerden ${penalty} puan düşüldü.`,
-        winningHand: remaining14
+          : `${player.name} — ${finishLabel}`,
+        detail: `${discardedOkey ? '★ Okey atarak bitti! ' : ''}Rakiplerden ${penalty} puan düşüldü.`,
+        winningHand: remaining14,
+        winningGroups: check.groups || [remaining14]
       };
-      state.lastActionText = `${player.name} eli bitirdi (${check.label})!`;
+      state.lastActionText = `${player.name} eli bitirdi (${finishLabel})!`;
       return { ok: true, event: 'win' };
     }
 
@@ -549,6 +632,10 @@
       deckCount: state.deck.length,
       gosterge: state.gosterge,
       okeySpec: state.okeySpec,
+      dealSeq: state.dealSeq,
+      actionSeq: state.actionSeq,
+      lastMove: state.lastMove,
+      myDrawnTileId: state.lastDrawnByPlayerId === viewerId ? state.lastDrawnTileId : null,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,
       players: state.players.map((p) => {

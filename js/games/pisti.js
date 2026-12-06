@@ -33,6 +33,7 @@
       floorHiddenCount: 0,
       dealSeq: 0,
       playSeq: 0,
+      lastMove: null,
       lastCapturerIndex: null,
       lastEvent: null,
       lastActionText: '',
@@ -218,10 +219,12 @@
         state.lastActionText = `${player.name}, ${Cards.formatCardText(played)} ile yerdeki ${capturedCount} kartı topladı.`;
       }
       state.lastEvent = { type: event, playerName: player.name, card: played, capturedCount };
+      state.lastMove = { seq: state.playSeq, type: event === 'pisti' ? 'pisti' : 'capture', playerIndex: pIdx, playerName: player.name, card: played, capturedCount };
     } else {
       state.tablePile.push(played);
       state.lastActionText = `${player.name} yere ${Cards.formatCardText(played)} attı.`;
       state.lastEvent = { type: 'play', playerName: player.name, card: played };
+      state.lastMove = { seq: state.playSeq, type: 'play', playerIndex: pIdx, playerName: player.name, card: played };
     }
 
     // Advance turn or deal next 4 or finish round
@@ -298,6 +301,7 @@
       topCard,
       dealSeq: state.dealSeq,
       playSeq: state.playSeq,
+      lastMove: state.lastMove,
       lastEvent: state.lastEvent,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,

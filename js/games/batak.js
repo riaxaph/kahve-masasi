@@ -33,6 +33,9 @@
       trickWinnerIndex: null,
       lastTrick: null,
       redealCount: 0,
+      dealSeq: 0,
+      playSeq: 0,
+      lastMove: null,
       lastActionText: '',
       winnerInfo: null
     };
@@ -47,6 +50,8 @@
   }
 
   function dealRound(state, isRedeal) {
+    state.dealSeq += 1;
+    state.lastMove = { seq: state.playSeq, type: 'deal' };
     const deck = Cards.shuffle(Cards.createDeck(1));
     for (let i = 0; i < 4; i++) {
       state.players[i].hand = Cards.sortCards(deck.slice(i * 13, (i + 1) * 13));
@@ -334,6 +339,8 @@
       player.hand = player.hand.filter((c) => c.id !== card.id);
       if (card.suit === state.trumpSuit) state.trumpBroken = true;
 
+      state.playSeq += 1;
+      state.lastMove = { seq: state.playSeq, type: 'play', playerIndex: pIdx, playerName: player.name, card };
       state.currentTrick.push({ playerIndex: pIdx, playerName: player.name, card });
 
       if (state.currentTrick.length === 4) {
@@ -460,6 +467,9 @@
       currentTrick: state.currentTrick,
       lastTrick: state.lastTrick,
       legalCardIds: legalIds,
+      dealSeq: state.dealSeq,
+      playSeq: state.playSeq,
+      lastMove: state.lastMove,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,
       players: state.players.map((p) => ({
