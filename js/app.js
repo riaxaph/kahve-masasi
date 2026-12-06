@@ -7,10 +7,17 @@
 
   const DEFAULT_OPTIONS = {
     okey: { startPoints: 20 },
+    okey101: { openThreshold: 101, totalRounds: 5 },
     pisti: { targetScore: 101, teamMode: 'solo' },
     batak: { mode: 'ihale', totalRounds: 5 },
     blof: {},
-    papaz: {}
+    papaz: {},
+    blackjack: { startChips: 1000 },
+    poker: { startChips: 1000, bigBlind: 20 },
+    satranc: {},
+    tavla: { targetScore: 3 },
+    uno: { targetScore: 300 },
+    monopoly: { startMoney: 1500 }
   };
 
   function getSelfId() {
@@ -62,8 +69,17 @@
       selectedOkeyTileId: null,
       okeyRackSlots: new Array(28).fill(null),
       okeyLastRound: 0,
+      okey101MeldMode: false,
+      okey101PickIds: [],
+      okey101StagedGroups: [],
       selectedBlofIds: [],
       blofRank: 'A',
+      chessSelected: null,
+      chessFlipped: null,
+      chessPromoPending: null,
+      tavlaSelectedFrom: null,
+      unoPendingWildCardId: null,
+      monopolySelectedSpaceId: null,
       lastAnimGameId: null,
       lastAnimDealSeq: 0,
       lastAnimPlaySeq: 0,
@@ -341,7 +357,16 @@
     state.ui.selectedOkeyTileId = null;
     state.ui.okeyRackSlots = new Array(28).fill(null);
     state.ui.okeyLastRound = 0;
+    state.ui.okey101MeldMode = false;
+    state.ui.okey101PickIds = [];
+    state.ui.okey101StagedGroups = [];
     state.ui.selectedBlofIds = [];
+    state.ui.chessSelected = null;
+    state.ui.chessFlipped = null;
+    state.ui.chessPromoPending = null;
+    state.ui.tavlaSelectedFrom = null;
+    state.ui.unoPendingWildCardId = null;
+    state.ui.monopolySelectedSpaceId = null;
     state.ui.lastAnimGameId = null;
     state.ui.lastAnimDealSeq = 0;
     state.ui.lastAnimPlaySeq = 0;
@@ -449,6 +474,14 @@
       }
       if (room.gameState.lastDrawnByPlayerId === oldId) {
         room.gameState.lastDrawnByPlayerId = newId;
+      }
+      if (room.gameState.gameId === 'monopoly' && room.gameState.propState) {
+        Object.values(room.gameState.propState).forEach((ps) => {
+          if (ps && ps.ownerId === oldId) ps.ownerId = newId;
+        });
+        room.gameState.players.forEach((p) => {
+          if (p.owedToId === oldId) p.owedToId = newId;
+        });
       }
     }
 
@@ -579,6 +612,20 @@
       return;
     }
 
+    // Blackjack dealer step automation
+    if (gs.gameId === 'blackjack' && gs.phase === 'dealer') {
+      state.auxTimer = setTimeout(() => {
+        if (epoch !== state.timerEpoch || !state.hostRoom?.gameState) return;
+        const res = engine.handleAction(gs, state.selfId, { type: 'DEALER_STEP' });
+        if (res && res.ok) {
+          playEventSound(res.event);
+          hostSyncAll();
+          scheduleHostAutomation();
+        }
+      }, 720);
+      return;
+    }
+
     // Blöf final_check: rival bots decide, or auto-accept after 4.5s
     if (gs.gameId === 'blof' && gs.phase === 'final_check') {
       const rivalBot = gs.players.find((p, i) => i !== gs.pendingWinnerIndex && p.isBot);
@@ -629,7 +676,7 @@
     if (evt === 'pisti') Sound.pisti();
     else if (evt === 'bluff_reveal') Sound.bluff();
     else if (evt === 'win' || evt === 'round_over' || evt === 'bluff_truth_win') Sound.win();
-    else if (state.clientRoom?.gameId === 'okey') Sound.tile();
+    else if (['okey', 'okey101', 'satranc', 'tavla', 'monopoly'].includes(state.clientRoom?.gameId)) Sound.tile();
     else Sound.card();
   }
 
@@ -670,17 +717,29 @@
     const hand = me?.hand || [];
     const handIds = new Set(hand.map((t) => t.id));
 
-    const isFreshDeal = state.ui.okeyLastRound !== view.round;
+    const roundKey = `${view.gameId}:${view.round}`;
+    const isFreshDeal = state.ui.okeyLastRound !== roundKey;
     if (isFreshDeal) {
-      state.ui.okeyLastRound = view.round;
+      state.ui.okeyLastRound = roundKey;
       state.ui.okeyRackSlots = new Array(28).fill(null);
       state.ui.selectedOkeyTileId = null;
+      state.ui.okey101MeldMode = false;
+      state.ui.okey101PickIds = [];
+      state.ui.okey101StagedGroups = [];
+      const topSplit = view.gameId === 'okey101' ? 11 : 8;
       // Place initial tiles flush with zero gaps (split neatly across top and bottom shelf)
       hand.forEach((tile, i) => {
-        const targetIdx = i < 8 ? i : 14 + (i - 8);
+        const targetIdx = i < topSplit ? i : 14 + (i - topSplit);
         if (targetIdx < 28) state.ui.okeyRackSlots[targetIdx] = tile.id;
       });
       return;
+    }
+
+    if (view.gameId === 'okey101') {
+      state.ui.okey101PickIds = (state.ui.okey101PickIds || []).filter((id) => handIds.has(id));
+      state.ui.okey101StagedGroups = (state.ui.okey101StagedGroups || [])
+        .map((grp) => grp.filter((id) => handIds.has(id)))
+        .filter((grp) => grp.length > 0);
     }
 
     const slots = state.ui.okeyRackSlots;
@@ -706,7 +765,7 @@
 
   function arrangeOkeyRack(mode) {
     const view = state.gameView;
-    if (!view || view.gameId !== 'okey') return;
+    if (!view || (view.gameId !== 'okey' && view.gameId !== 'okey101')) return;
     const me = view.players.find((p) => p.id === state.selfId);
     if (!me?.hand) return;
 
@@ -921,7 +980,7 @@
     const me = view.players.find((p) => p.id === state.selfId);
     if (!me) return;
 
-    if (view.gameId === 'okey') {
+    if (view.gameId === 'okey' || view.gameId === 'okey101') {
       if (m.type === 'discard' || m.type === 'finish') {
         const fromRect = m.playerIndex === me.seat
           ? (preSnap.tiles.get(m.tile?.id) || getSeatAnchorRect(m.playerIndex, true))
@@ -1079,13 +1138,29 @@
         fadeOut: !destEl,
         duration: 320
       });
+      return;
+    }
+
+    if (view.gameId === 'uno' && m.type === 'play') {
+      const fromRect = getSeatAnchorRect(m.playerIndex, false);
+      const destEl = felt.querySelector('[data-uno-pile] .uno-card');
+      spawnFlyingGhost({
+        html: destEl ? destEl.outerHTML : UI.renderCardHtml(null, { faceDown: true }),
+        fromRect,
+        toRect: destEl?.getBoundingClientRect(),
+        itemWidth: 70,
+        itemHeight: 102,
+        hideTargetEl: destEl,
+        duration: 300
+      });
     }
   }
 
   function runDealFlightAnimation(view) {
+    if (['satranc', 'tavla', 'monopoly'].includes(view.gameId)) return;
     const felt = document.getElementById('felt-table');
     if (!felt) return;
-    const isOkey = view.gameId === 'okey';
+    const isOkey = view.gameId === 'okey' || view.gameId === 'okey101';
     const centerEl = felt.querySelector('[data-okey-deck], [data-card-deck] .card-visual, #table-center');
     const fromRect = centerEl?.getBoundingClientRect();
     if (!fromRect) return;
@@ -1176,7 +1251,8 @@
       }
       state.lastTurnPlayerId = view.turnPlayerId;
 
-      if (view.gameId === 'okey') syncOkeyRack(view);
+      const isOkeyLike = view.gameId === 'okey' || view.gameId === 'okey101';
+      if (isOkeyLike) syncOkeyRack(view);
 
       const curDealSeq = view.dealSeq ?? view.round ?? 0;
       const curPlaySeq = view.actionSeq ?? view.playSeq ?? 0;
@@ -1190,6 +1266,17 @@
       state.ui.lastAnimDealSeq = curDealSeq;
       state.ui.lastAnimPlaySeq = curPlaySeq;
 
+      if (gameChanged) {
+        state.ui.chessFlipped = null;
+        state.ui.monopolySelectedSpaceId = null;
+      }
+      if (state.ui.animateDeal) {
+        state.ui.chessSelected = null;
+        state.ui.chessPromoPending = null;
+        state.ui.tavlaSelectedFrom = null;
+        state.ui.unoPendingWildCardId = null;
+      }
+
       if (view.gameId === 'blof') {
         const myIds = new Set((view.players.find((p) => p.id === state.selfId)?.hand || []).map((c) => c.id));
         state.ui.selectedBlofIds = state.ui.selectedBlofIds.filter((id) => myIds.has(id));
@@ -1198,7 +1285,7 @@
       const preSnap = captureDomSnapshot();
       switchView('game');
       renderActiveGame();
-      if (view.gameId === 'okey' && preSnap.tiles.size > 0 && !state.ui.animateDeal) {
+      if (isOkeyLike && preSnap.tiles.size > 0 && !state.ui.animateDeal) {
         animateRackFLIP(preSnap.tiles, view.myDrawnTileId);
       }
       if (state.ui.animateDeal) {
@@ -1294,6 +1381,8 @@
     const view = state.gameView;
     if (!view) return;
     const parts = UI.renderGameView(view, state.ui, state.isHost);
+    const arena = document.querySelector('#felt-table .table-arena');
+    if (arena) arena.classList.toggle('board-mode', !!parts.boardMode);
     el['table-opponents'].innerHTML = parts.opponentsHtml;
     el['table-center'].innerHTML = parts.centerHtml;
     el['table-player-area'].innerHTML = parts.playerHtml;
@@ -1571,6 +1660,216 @@
           dispatchAction({ type: 'SHUFFLE_HAND' });
           return;
         }
+        // 101 Okey Actions
+        if (act === 'okey101-auto-open') {
+          state.ui.okey101MeldMode = false;
+          state.ui.okey101PickIds = [];
+          state.ui.okey101StagedGroups = [];
+          dispatchAction({ type: 'AUTO_OPEN' });
+          return;
+        }
+        if (act === 'okey101-toggle-build') {
+          state.ui.okey101MeldMode = !state.ui.okey101MeldMode;
+          state.ui.selectedOkeyTileId = null;
+          if (!state.ui.okey101MeldMode) {
+            state.ui.okey101PickIds = [];
+            state.ui.okey101StagedGroups = [];
+          }
+          renderActiveGame();
+          return;
+        }
+        if (act === 'okey101-stage-group') {
+          if (state.ui.okey101PickIds.length >= 2) {
+            state.ui.okey101StagedGroups.push(state.ui.okey101PickIds.slice());
+            state.ui.okey101PickIds = [];
+            renderActiveGame();
+          }
+          return;
+        }
+        if (act === 'okey101-clear-build') {
+          state.ui.okey101PickIds = [];
+          state.ui.okey101StagedGroups = [];
+          renderActiveGame();
+          return;
+        }
+        if (act === 'okey101-commit-melds') {
+          const groups = state.ui.okey101StagedGroups.map((g) => g.slice());
+          if (state.ui.okey101PickIds.length >= 2) {
+            groups.push(state.ui.okey101PickIds.slice());
+          }
+          state.ui.okey101MeldMode = false;
+          state.ui.okey101PickIds = [];
+          state.ui.okey101StagedGroups = [];
+          dispatchAction({ type: 'OPEN_MELDS', groups });
+          return;
+        }
+        if (act === 'okey101-add-meld') {
+          const mid = actEl.dataset.meldId;
+          const tid = state.ui.selectedOkeyTileId;
+          if (tid && mid) {
+            state.ui.selectedOkeyTileId = null;
+            dispatchAction({ type: 'ADD_TO_MELD', tileId: tid, meldId: mid });
+          }
+          return;
+        }
+        // Blackjack Actions
+        if (act === 'bj-hit') { dispatchAction({ type: 'HIT' }); return; }
+        if (act === 'bj-stand') { dispatchAction({ type: 'STAND' }); return; }
+        if (act === 'bj-double') { dispatchAction({ type: 'DOUBLE' }); return; }
+        if (act === 'bj-split') { dispatchAction({ type: 'SPLIT' }); return; }
+        // Poker Actions
+        if (act === 'poker-fold') { dispatchAction({ type: 'FOLD' }); return; }
+        if (act === 'poker-check') { dispatchAction({ type: 'CHECK' }); return; }
+        if (act === 'poker-call') { dispatchAction({ type: 'CALL' }); return; }
+        // Chess Actions
+        if (act === 'chess-flip') {
+          const me = view.players.find((p) => p.id === state.selfId);
+          const curFlip = state.ui.chessFlipped !== null ? state.ui.chessFlipped : (me?.color === 'b');
+          state.ui.chessFlipped = !curFlip;
+          renderActiveGame();
+          return;
+        }
+        if (act === 'chess-resign') { dispatchAction({ type: 'RESIGN' }); return; }
+        if (act === 'chess-promo-cancel') { state.ui.chessPromoPending = null; renderActiveGame(); return; }
+        // Tavla Actions
+        if (act === 'tavla-roll') {
+          state.ui.tavlaSelectedFrom = null;
+          dispatchAction({ type: 'ROLL' });
+          return;
+        }
+        // UNO Actions
+        if (act === 'uno-draw') { dispatchAction({ type: 'DRAW_CARD' }); return; }
+        if (act === 'uno-call') { dispatchAction({ type: 'CALL_UNO' }); return; }
+        if (act === 'uno-pass') { dispatchAction({ type: 'PASS_AFTER_DRAW' }); return; }
+        if (act === 'uno-cancel-wild') { state.ui.unoPendingWildCardId = null; renderActiveGame(); return; }
+        // Monopoly Actions
+        if (act === 'mono-roll') { dispatchAction({ type: 'ROLL' }); return; }
+        if (act === 'mono-pay-jail') { dispatchAction({ type: 'PAY_JAIL' }); return; }
+        if (act === 'mono-jail-card') { dispatchAction({ type: 'USE_JAIL_CARD' }); return; }
+        if (act === 'mono-buy') { dispatchAction({ type: 'BUY' }); return; }
+        if (act === 'mono-pass-buy') { dispatchAction({ type: 'PASS_BUY' }); return; }
+        if (act === 'mono-end-turn') { dispatchAction({ type: 'END_TURN' }); return; }
+        if (act === 'mono-bankrupt') { dispatchAction({ type: 'DECLARE_BANKRUPT' }); return; }
+      }
+
+      // Blackjack & Poker Specific Selectors
+      const bjBetBtn = e.target.closest('[data-bj-bet]');
+      if (bjBetBtn) {
+        dispatchAction({ type: 'PLACE_BET', amount: bjBetBtn.dataset.bjBet });
+        return;
+      }
+      const pokerRaiseBtn = e.target.closest('[data-poker-raise]');
+      if (pokerRaiseBtn) {
+        dispatchAction({ type: 'RAISE', toBet: pokerRaiseBtn.dataset.pokerRaise });
+        return;
+      }
+
+      // Chess Promotion & Square Selection
+      const promoBtn = e.target.closest('[data-chess-promo]');
+      if (promoBtn && state.ui.chessPromoPending) {
+        const pending = state.ui.chessPromoPending;
+        state.ui.chessPromoPending = null;
+        state.ui.chessSelected = null;
+        dispatchAction({ type: 'MOVE', ...pending, promotion: promoBtn.dataset.chessPromo });
+        return;
+      }
+      const chessSq = e.target.closest('[data-chess-sq]');
+      if (chessSq && view.gameId === 'satranc') {
+        if (view.phase !== 'playing' || view.turnPlayerId !== state.selfId) return;
+        const [r, c] = chessSq.dataset.chessSq.split(',').map(Number);
+        const sel = state.ui.chessSelected;
+        const legal = view.legalMoves || [];
+        if (sel) {
+          const matching = legal.filter((m) => m.fromR === sel.r && m.fromC === sel.c && m.toR === r && m.toC === c);
+          if (matching.length > 0) {
+            if (matching.some((m) => m.promotion)) {
+              state.ui.chessPromoPending = { fromR: sel.r, fromC: sel.c, toR: r, toC: c };
+              renderActiveGame();
+            } else {
+              state.ui.chessSelected = null;
+              dispatchAction({ type: 'MOVE', fromR: sel.r, fromC: sel.c, toR: r, toC: c });
+            }
+            return;
+          }
+        }
+        const canMoveFromSq = legal.some((m) => m.fromR === r && m.fromC === c);
+        if (canMoveFromSq) {
+          state.ui.chessSelected = (sel && sel.r === r && sel.c === c) ? null : { r, c };
+          Sound.tile();
+          renderActiveGame();
+        } else if (sel) {
+          state.ui.chessSelected = null;
+          renderActiveGame();
+        }
+        return;
+      }
+
+      // Tavla Point Click
+      const tavlaPt = e.target.closest('[data-tavla-point]');
+      if (tavlaPt && view.gameId === 'tavla') {
+        if (view.phase !== 'move' || view.turnPlayerId !== state.selfId) return;
+        const pt = tavlaPt.dataset.tavlaPoint;
+        const legal = view.legalMoves || [];
+        const sel = state.ui.tavlaSelectedFrom;
+        if (sel !== null) {
+          const moveMatch = legal.find((m) => String(m.from) === String(sel) && String(m.to) === String(pt));
+          if (moveMatch) {
+            state.ui.tavlaSelectedFrom = null;
+            dispatchAction({ type: 'MOVE', from: moveMatch.from, to: moveMatch.to, die: moveMatch.die });
+            return;
+          }
+          if (String(sel) === String(pt)) {
+            state.ui.tavlaSelectedFrom = null;
+            renderActiveGame();
+            return;
+          }
+        }
+        if (legal.some((m) => String(m.from) === String(pt))) {
+          state.ui.tavlaSelectedFrom = pt;
+          Sound.tile();
+          renderActiveGame();
+        }
+        return;
+      }
+
+      // UNO Card Play / Wild Color / Catch
+      const unoCatchEl = e.target.closest('[data-uno-catch]');
+      if (unoCatchEl) {
+        dispatchAction({ type: 'CATCH_UNO', targetId: unoCatchEl.dataset.unoCatch });
+        return;
+      }
+      const unoWildColEl = e.target.closest('[data-uno-wild-color]');
+      if (unoWildColEl && state.ui.unoPendingWildCardId) {
+        const cid = state.ui.unoPendingWildCardId;
+        state.ui.unoPendingWildCardId = null;
+        dispatchAction({ type: 'PLAY_CARD', cardId: cid, chosenColor: unoWildColEl.dataset.unoWildColor });
+        return;
+      }
+      const unoCardEl = e.target.closest('[data-uno-play]');
+      if (unoCardEl && view.gameId === 'uno') {
+        const cid = unoCardEl.dataset.unoPlay;
+        const me = view.players.find((p) => p.id === state.selfId);
+        const card = me?.hand?.find((c) => c.id === cid);
+        if (card?.type === 'wild') {
+          state.ui.unoPendingWildCardId = cid;
+          renderActiveGame();
+        } else if (card) {
+          dispatchAction({ type: 'PLAY_CARD', cardId: cid });
+        }
+        return;
+      }
+
+      // Monopoly Property Actions & Board Space Inspector
+      const monoActBtn = e.target.closest('[data-mono-act]');
+      if (monoActBtn && view.gameId === 'monopoly') {
+        dispatchAction({ type: monoActBtn.dataset.monoAct, spaceId: Number(monoActBtn.dataset.spaceId) });
+        return;
+      }
+      const monoSpaceEl = e.target.closest('[data-mono-space]');
+      if (monoSpaceEl && view.gameId === 'monopoly') {
+        state.ui.monopolySelectedSpaceId = Number(monoSpaceEl.dataset.monoSpace);
+        renderActiveGame();
+        return;
       }
 
       // Batak Bid & Trump
@@ -1611,11 +1910,21 @@
         return;
       }
 
-      // Okey Rack Slot Click (Select or Move to empty slot)
+      // Okey / 101 Okey Rack Slot Click (Select, Multi-Pick in 101 Meld Mode, or Move to empty slot)
       const slotEl = e.target.closest('[data-rack-slot]');
-      if (slotEl && view.gameId === 'okey') {
+      if (slotEl && (view.gameId === 'okey' || view.gameId === 'okey101')) {
         const slotIdx = Number(slotEl.dataset.rackSlot);
         const tileId = state.ui.okeyRackSlots[slotIdx];
+        if (view.gameId === 'okey101' && state.ui.okey101MeldMode) {
+          if (tileId && !state.ui.okey101StagedGroups.some((g) => g.includes(tileId))) {
+            const pIdx = state.ui.okey101PickIds.indexOf(tileId);
+            if (pIdx !== -1) state.ui.okey101PickIds.splice(pIdx, 1);
+            else state.ui.okey101PickIds.push(tileId);
+            Sound.tile();
+            renderActiveGame();
+          }
+          return;
+        }
         if (tileId) {
           state.ui.selectedOkeyTileId = state.ui.selectedOkeyTileId === tileId ? null : tileId;
           Sound.tile();
@@ -1633,10 +1942,11 @@
       }
     });
 
-    // Okey Double-Click to Discard rapidly
+    // Okey / 101 Double-Click to Discard rapidly
     felt.addEventListener('dblclick', (e) => {
       const view = state.gameView;
-      if (!view || view.gameId !== 'okey') return;
+      if (!view || (view.gameId !== 'okey' && view.gameId !== 'okey101')) return;
+      if (state.ui.okey101MeldMode) return;
       if (view.turnPlayerId !== state.selfId || view.phase !== 'discard') return;
       const slotEl = e.target.closest('[data-rack-slot]');
       if (!slotEl) return;
@@ -1723,7 +2033,8 @@
     let touchMoved = false;
     felt.addEventListener('touchstart', (e) => {
       const view = state.gameView;
-      if (!view || view.gameId !== 'okey') return;
+      if (!view || (view.gameId !== 'okey' && view.gameId !== 'okey101')) return;
+      if (state.ui.okey101MeldMode) return;
       const slotEl = e.target.closest('[data-rack-slot]');
       if (!slotEl) return;
       const idx = Number(slotEl.dataset.rackSlot);

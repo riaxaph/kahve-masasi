@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Kahve Masası — Online Arkadaş Oyunları</title>
-  <meta name="description" content="Okey, Pişti, Batak, Blöf ve Papaz Kaçtı oyunlarını tek link üzerinden arkadaşlarınla ücretsiz ve sunucusuz online oyna." />
+  <meta name="description" content="Okey, 101 Okey, Pişti, Batak, Blöf, Papaz Kaçtı, Blackjack, Poker, Satranç, Tavla, UNO ve Monopoly oyunlarını tek linkle online oyna." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
   <!-- PeerJS (WebRTC P2P) & MQTT (WSS Fallback) -->
   <script defer src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"
     onerror="this.onerror=null;this.src='https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js'"></script>
@@ -16,16 +16,23 @@
     onerror="this.onerror=null;this.src='https://unpkg.com/mqtt@5.10.3/dist/mqtt.min.js'"></script>
 
   <!-- App Modules -->
-  <script defer src="./js/sound.js?v=9"></script>
-  <script defer src="./js/cards.js?v=9"></script>
-  <script defer src="./js/net.js?v=9"></script>
-  <script defer src="./js/games/okey.js?v=9"></script>
-  <script defer src="./js/games/pisti.js?v=9"></script>
-  <script defer src="./js/games/batak.js?v=9"></script>
-  <script defer src="./js/games/blof.js?v=9"></script>
-  <script defer src="./js/games/papaz.js?v=9"></script>
-  <script defer src="./js/ui.js?v=9"></script>
-  <script defer src="./js/app.js?v=9"></script>
+  <script defer src="./js/sound.js?v=10"></script>
+  <script defer src="./js/cards.js?v=10"></script>
+  <script defer src="./js/net.js?v=10"></script>
+  <script defer src="./js/games/okey.js?v=10"></script>
+  <script defer src="./js/games/okey101.js?v=10"></script>
+  <script defer src="./js/games/pisti.js?v=10"></script>
+  <script defer src="./js/games/batak.js?v=10"></script>
+  <script defer src="./js/games/blof.js?v=10"></script>
+  <script defer src="./js/games/papaz.js?v=10"></script>
+  <script defer src="./js/games/blackjack.js?v=10"></script>
+  <script defer src="./js/games/poker.js?v=10"></script>
+  <script defer src="./js/games/satranc.js?v=10"></script>
+  <script defer src="./js/games/tavla.js?v=10"></script>
+  <script defer src="./js/games/uno.js?v=10"></script>
+  <script defer src="./js/games/monopoly.js?v=10"></script>
+  <script defer src="./js/ui.js?v=10"></script>
+  <script defer src="./js/app.js?v=10"></script>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -35,7 +42,7 @@
         <span class="brand-emblem">♠</span>
         <div class="brand-text">
           <strong>Kahve Masası</strong>
-          <small>Okey · Pişti · Batak · Blöf · Papaz Kaçtı</small>
+          <small>12 Oyun · Okey · 101 · Poker · Satranç · Tavla · UNO · Monopoly</small>
         </div>
       </div>
 
@@ -71,8 +78,8 @@
           <span class="eyebrow">Sunucusuz Online Masa · Tek Linkle Katılım</span>
           <h1>Arkadaşlarını Topla,<br />Masayı Kur.</h1>
           <p>
-            GitHub Pages üzerinde çalışan, kurulum ve üyelik gerektirmeyen 5 klasik oyun.
-            Oda aç, linki WhatsApp veya Discord'dan at; eksik koltukları akıllı botlarla tamamla!
+            Kurulum ve üyelik gerektirmeyen 12 klasik masa, kâğıt ve strateji oyunu!
+            Oda aç, davet linkini paylaş; eksik koltukları akıllı botlarla tamamla!
           </p>
         </div>
 
@@ -93,17 +100,24 @@
                 <span>Başlangıç Oyunu</span>
                 <select id="select-initial-game">
                   <option value="okey">🀄 Klasik Okey (4 Kişi / Botlu)</option>
+                  <option value="okey101">💯 101 Okey (4 Kişi / Botlu)</option>
                   <option value="pisti">🃏 Pişti (2-4 Kişi)</option>
                   <option value="batak">♠️ Batak — İhaleli / Koz Maça (4 Kişi)</option>
                   <option value="blof">🎭 Blöf / Yalancı (2-6 Kişi)</option>
                   <option value="papaz">👑 Papaz Kaçtı (2-6 Kişi)</option>
+                  <option value="blackjack">🎰 Blackjack 21 (2-4 Kişi)</option>
+                  <option value="poker">🪙 Texas Hold'em Poker (2-6 Kişi)</option>
+                  <option value="satranc">♟️ Satranç (2 Kişi / Botlu)</option>
+                  <option value="tavla">🎲 Tavla (2 Kişi / Botlu)</option>
+                  <option value="uno">🌈 UNO (2-6 Kişi)</option>
+                  <option value="monopoly">🎩 Monopoly (2-4 Kişi)</option>
                 </select>
               </label>
 
-              <label class="field">
+              <label class="field" hidden>
                 <span>Bağlantı Modu</span>
                 <select id="select-transport">
-                  <option value="auto">Otomatik (WebRTC P2P + Bulut Röle Yedeği)</option>
+                  <option value="auto" selected>Otomatik (WebRTC P2P + Bulut Röle Yedeği)</option>
                   <option value="wss">Bulut Röle WSS (Mobil / CGNAT Uyumlu)</option>
                   <option value="webrtc">Sadece Doğrudan P2P (WebRTC)</option>
                   <option value="local">Tek Cihaz / Çoklu Sekme (Yerel Test)</option>
@@ -120,10 +134,10 @@
                 <span>Oda Kodu veya Link</span>
                 <input id="input-room-code" type="text" maxlength="80" placeholder="Örn: KAHVE7 veya davet linki" autocomplete="off" />
               </label>
-              <label class="field">
+              <label class="field" hidden>
                 <span>Bağlantı Modu</span>
                 <select id="select-join-transport">
-                  <option value="auto">Otomatik (Önerilen)</option>
+                  <option value="auto" selected>Otomatik (Önerilen)</option>
                   <option value="wss">Bulut Röle WSS (Mobil Uyumlu)</option>
                   <option value="webrtc">Sadece WebRTC P2P</option>
                   <option value="local">Tek Cihaz / Çoklu Sekme (Yerel Test)</option>

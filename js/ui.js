@@ -11,6 +11,15 @@
       maxPlayers: 4,
       desc: '106 taşlı klasik düz okey. 2 satırlı ahşap ıstaka, seri/per dizme, gösterge ve çifte bitme.'
     },
+    okey101: {
+      id: 'okey101',
+      icon: '💯',
+      name: '101 Okey',
+      playersLabel: '4 Kişilik',
+      minPlayers: 4,
+      maxPlayers: 4,
+      desc: '21 taşla başla, 101 puanlık seri/per veya 5 çiftle el aç, masadaki perlere taş işle!'
+    },
     pisti: {
       id: 'pisti',
       icon: '🃏',
@@ -46,6 +55,60 @@
       minPlayers: 2,
       maxPlayers: 6,
       desc: 'Kartlarını karıştır, rakipten kapalı kart çek, çiftleri at — ♠K (Kara Papaz) elinde kalmasın!'
+    },
+    blackjack: {
+      id: 'blackjack',
+      icon: '🎰',
+      name: 'Blackjack 21',
+      playersLabel: '2-4 Kişi',
+      minPlayers: 2,
+      maxPlayers: 4,
+      desc: 'Kasaya karşı 21 mücadelesi! Bahis koy, Kart Çek, Kal, 2x Katla veya aynı değerleri Böl.'
+    },
+    poker: {
+      id: 'poker',
+      icon: '🪙',
+      name: "Texas Hold'em Poker",
+      playersLabel: '2-6 Kişi',
+      minPlayers: 2,
+      maxPlayers: 6,
+      desc: 'Kör bahisler, Flop-Turn-River yer kartları, Rest çekme ve tam 7 kartlı el derecelendirmesi.'
+    },
+    satranc: {
+      id: 'satranc',
+      icon: '♟️',
+      name: 'Satranç',
+      playersLabel: '2 Kişilik',
+      minPlayers: 2,
+      maxPlayers: 2,
+      desc: 'Rok, geçerken alma, terfi ve şah mat kurallarıyla klasik 8x8 strateji tahtası (Akıllı AI).'
+    },
+    tavla: {
+      id: 'tavla',
+      icon: '🎲',
+      name: 'Tavla',
+      playersLabel: '2 Kişilik',
+      minPlayers: 2,
+      maxPlayers: 2,
+      desc: 'Geleneksel Türk Tavlası! Zar at, pul kır, kapı kur, Mars yap ve evinden ilk sen topla.'
+    },
+    uno: {
+      id: 'uno',
+      icon: '🌈',
+      name: 'UNO',
+      playersLabel: '2-6 Kişi',
+      minPlayers: 2,
+      maxPlayers: 6,
+      desc: 'Renk veya sayı eşleştir; Pas, Yön Değiştir, +2 ve +4 kartlarıyla coş, son kartta UNO de!'
+    },
+    monopoly: {
+      id: 'monopoly',
+      icon: '🎩',
+      name: 'Monopoly',
+      playersLabel: '2-4 Kişi',
+      minPlayers: 2,
+      maxPlayers: 4,
+      desc: 'İstanbul semtlerini satın al, ev ve otel dik, Şans ve Kamu Fonu kartlarıyla şehrini kur!'
     }
   };
 
@@ -59,6 +122,15 @@
         <li>Sıran geldiğinde ortadan veya solundaki oyuncunun attığı taştan bir taş çek, elinden bir taş at.</li>
         <li><strong>Bitme:</strong> Kalan 14 taşın tamamını en az 3'lü seriler (aynı renk ardışık, 12-13-1 geçerli) veya perler (aynı sayı farklı renkler) halinde dizip 15. taşı <em>Okey'e At / Bit</em> alanına bırak.</li>
         <li><strong>Çifte Bitme:</strong> 7 adet birebir aynı taş çiftiyle de bitebilirsin (rakiplerden 4 puan düşer).</li>
+      </ul>`,
+    okey101: `
+      <h4>101 Okey Kuralları</h4>
+      <ul>
+        <li>4 kişiyle başlangıç oyuncusu 22, diğerleri 21 taşla başlar.</li>
+        <li><strong>El Açma:</strong> Sıra sende ve taşını çektikten sonra en az <strong>101 puan</strong> değerinde seri/per grupları (veya en az <strong>5 çift</strong>) seçip masaya açabilirsin.</li>
+        <li>İstersen <em>Grup Seç</em> ile kendi gruplarını oluşturup açabilir veya <em>Oto Aç</em> butonuyla elindeki en yüksek uyumu tek tıkla indirebilirsin.</li>
+        <li><strong>İşleme:</strong> Elini açtıktan sonra ıstakandan 1 taş seçip masada açık bir per/seriye tıklayarak taş işleyebilirsin.</li>
+        <li>El bitince açamayanlara +202 ceza, elinde taş kalanlara taş toplamı yazılır; en düşük puan kazanır!</li>
       </ul>`,
     pisti: `
       <h4>Pişti Kuralları</h4>
@@ -95,6 +167,50 @@
         <li>Sırası gelen oyuncu hedef rakibinin kapalı kartlarından birini seçip çeker.</li>
         <li>Çektiği kart elindeki bir kartla eşleşirse o çift de yere atılır.</li>
         <li>Elindeki kartları bitiren masadan güvenle çıkar. Sonda elinde <strong>♠K</strong> kalan oyunu kaybeder!</li>
+      </ul>`,
+    blackjack: `
+      <h4>Blackjack (21) Kuralları</h4>
+      <ul>
+        <li>Amaç 21'i aşmadan Krupiyeden (Kasa) daha yüksek toplam elde etmektir.</li>
+        <li>J, Q, K = 10; As = 1 veya 11; sayı kartları kendi değerindedir.</li>
+        <li><strong>Kart Çek:</strong> Yeni kart al. 21'i geçersen yanarsın.</li>
+        <li><strong>Kal:</strong> Mevcut toplamla dur. <strong>2x Katla:</strong> Bahsini ikiye katla ve son 1 kart çek.</li>
+        <li><strong>Böl (Split):</strong> İlk 2 kartın değeri aynıysa iki ayrı el olarak oyna. Doğal Blackjack <strong>3:2</strong> öder!</li>
+      </ul>`,
+    poker: `
+      <h4>Texas Hold'em Poker Kuralları</h4>
+      <ul>
+        <li>Her oyuncuya 2 gizli cep kartı verilir; ortaya sırayla Flop (3), Turn (1) ve River (1) kartları açılır.</li>
+        <li><strong>Çek / Gör / Artır / Pas / Rest:</strong> Mevcut bahse göre aksiyon al.</li>
+        <li>En iyi 5 kartlık kombinasyon (Floş Royal > Kare > Ful > Floş > Kent > Üçlü > Döper > Per > Yüksek Kart) potu kazanır.</li>
+      </ul>`,
+    satranc: `
+      <h4>Satranç Kuralları</h4>
+      <ul>
+        <li>Beyaz her zaman ilk başlar. Kendi taşını seçip yeşil noktalı yasal karelere tıkla.</li>
+        <li><strong>Rok (O-O / O-O-O):</strong> Şah ve kale hareket etmemişse ve aradaki kareler tehdit altında değilse yapılabilir.</li>
+        <li><strong>Geçerken Alma & Terfi:</strong> Piyon son sıraya ulaştığında Vezir, Kale, Fil veya At seçebilirsin.</li>
+      </ul>`,
+    tavla: `
+      <h4>Türk Tavlası Kuralları</h4>
+      <ul>
+        <li>Zarı at ve 15 pulunu kendi evine taşıyıp dışarı topla (çift zarda 4 hamle hakkı!).</li>
+        <li>Rakibin tek pulu (açığı) üzerine inersen pulu <strong>kırarsın</strong>; rakip kırıktan girmeden diğer pulları oynayamaz.</li>
+        <li>Tüm pulların evindeyken zar değerine göre pulları topla. Rakip tek pul toplayamadan bitirirsen <strong>Mars (2 Puan)</strong>!</li>
+      </ul>`,
+    uno: `
+      <h4>UNO Kuralları</h4>
+      <ul>
+        <li>Ortadaki açık kartın <strong>rengi</strong> veya <strong>sembolü/sayısı</strong> ile eşleşen bir kart at; uygun kartın yoksa desteden çek.</li>
+        <li><strong>Pas (⊘), Yön Değiştir (⇄), +2, Renk Seç ve +4</strong> özel kartlardır.</li>
+        <li>Elinde son 2 veya 1 kart kaldığında <strong>UNO!</strong> butonuna basmayı unutma — aksi halde rakipler yakalayıp +2 ceza kesebilir!</li>
+      </ul>`,
+    monopoly: `
+      <h4>Monopoly Kuralları</h4>
+      <ul>
+        <li>Zar atıp tahta etrafında ilerle; Başlangıç karesinden her geçişte <strong>+200₺</strong> alırsın.</li>
+        <li>Sahipsiz semtleri, istasyonları ve idareleri satın al; rakipler gelince kira tahsil et.</li>
+        <li>Aynı renk grubunun tamamını alınca merkezdeki tapu yönetiminden <strong>Ev 🏠 / Otel 🏨</strong> kurabilirsin.</li>
       </ul>`
   };
 
@@ -244,6 +360,94 @@
           </select>
         </div>`;
     }
+    if (gameId === 'okey101') {
+      const ot = options.openThreshold || 101;
+      const rounds = options.totalRounds || 5;
+      return `
+        <div class="option-item">
+          <span>Açılış Limiti:</span>
+          <select data-opt="openThreshold" ${dis}>
+            <option value="81" ${ot === 81 ? 'selected' : ''}>81 Puan (Hızlı)</option>
+            <option value="101" ${ot === 101 ? 'selected' : ''}>101 Puan (Klasik)</option>
+          </select>
+        </div>
+        <div class="option-item">
+          <span>El Sayısı:</span>
+          <select data-opt="totalRounds" ${dis}>
+            <option value="3" ${rounds === 3 ? 'selected' : ''}>3 El</option>
+            <option value="5" ${rounds === 5 ? 'selected' : ''}>5 El (Klasik)</option>
+            <option value="7" ${rounds === 7 ? 'selected' : ''}>7 El</option>
+          </select>
+        </div>`;
+    }
+    if (gameId === 'blackjack') {
+      const sc = options.startChips || 1000;
+      return `
+        <div class="option-item">
+          <span>Başlangıç Çipi:</span>
+          <select data-opt="startChips" ${dis}>
+            <option value="500" ${sc === 500 ? 'selected' : ''}>500₺</option>
+            <option value="1000" ${sc === 1000 ? 'selected' : ''}>1000₺</option>
+            <option value="2500" ${sc === 2500 ? 'selected' : ''}>2500₺</option>
+          </select>
+        </div>`;
+    }
+    if (gameId === 'poker') {
+      const sc = options.startChips || 1000;
+      const bb = options.bigBlind || 20;
+      return `
+        <div class="option-item">
+          <span>Başlangıç Çipi:</span>
+          <select data-opt="startChips" ${dis}>
+            <option value="500" ${sc === 500 ? 'selected' : ''}>500 Çip</option>
+            <option value="1000" ${sc === 1000 ? 'selected' : ''}>1000 Çip</option>
+            <option value="2500" ${sc === 2500 ? 'selected' : ''}>2500 Çip</option>
+          </select>
+        </div>
+        <div class="option-item">
+          <span>Kör Bahis (SB/BB):</span>
+          <select data-opt="bigBlind" ${dis}>
+            <option value="20" ${bb === 20 ? 'selected' : ''}>10 / 20</option>
+            <option value="50" ${bb === 50 ? 'selected' : ''}>25 / 50</option>
+            <option value="100" ${bb === 100 ? 'selected' : ''}>50 / 100</option>
+          </select>
+        </div>`;
+    }
+    if (gameId === 'tavla') {
+      const ts = options.targetScore || 3;
+      return `
+        <div class="option-item">
+          <span>Bitiş Puanı:</span>
+          <select data-opt="targetScore" ${dis}>
+            <option value="1" ${ts === 1 ? 'selected' : ''}>Tek El (1 Puan)</option>
+            <option value="3" ${ts === 3 ? 'selected' : ''}>3 Puan</option>
+            <option value="5" ${ts === 5 ? 'selected' : ''}>5 Puan</option>
+          </select>
+        </div>`;
+    }
+    if (gameId === 'uno') {
+      const ts = options.targetScore || 300;
+      return `
+        <div class="option-item">
+          <span>Hedef Puan:</span>
+          <select data-opt="targetScore" ${dis}>
+            <option value="200" ${ts === 200 ? 'selected' : ''}>200 Puan</option>
+            <option value="300" ${ts === 300 ? 'selected' : ''}>300 Puan</option>
+            <option value="500" ${ts === 500 ? 'selected' : ''}>500 Puan</option>
+          </select>
+        </div>`;
+    }
+    if (gameId === 'monopoly') {
+      const sm = options.startMoney || 1500;
+      return `
+        <div class="option-item">
+          <span>Başlangıç Parası:</span>
+          <select data-opt="startMoney" ${dis}>
+            <option value="1500" ${sm === 1500 ? 'selected' : ''}>1500₺ (Klasik)</option>
+            <option value="2000" ${sm === 2000 ? 'selected' : ''}>2000₺ (Zengin)</option>
+          </select>
+        </div>`;
+    }
     return `<span class="hint-text">Bu oyun için ek kural ayarı gerekmiyor — hazır olduğunuzda başlayın!</span>`;
   }
 
@@ -316,6 +520,97 @@
             </tr>`).join('')}
         </table>`;
     }
+    if (view.gameId === 'okey101') {
+      return `
+        <h4><span>101 Puan (Düşük Kazanır)</span><span>${view.round}/${view.options.totalRounds}</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Durum</th><th class="num">Puan</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)}</td>
+              <td class="num">${p.opened ? 'Açtı' : `${p.tileCount} taş`}</td>
+              <td class="num"><strong>${p.score}</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
+    if (view.gameId === 'blackjack') {
+      return `
+        <h4><span>Blackjack Kasa</span><span>${view.round}. El</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Bahis</th><th class="num">Çip</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)}</td>
+              <td class="num">${p.hands?.length ? p.hands.reduce((s, h) => s + h.bet, 0) : (p.hasBet ? p.pendingBet : '-')}</td>
+              <td class="num"><strong>${p.chips}₺</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
+    if (view.gameId === 'poker') {
+      return `
+        <h4><span>Hold'em Çipleri</span><span>Pot: ${view.pot}</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Bahis</th><th class="num">Çip</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)}${p.folded ? ' (Pas)' : ''}</td>
+              <td class="num">${p.totalBet}</td>
+              <td class="num"><strong>${p.chips}</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
+    if (view.gameId === 'satranc') {
+      return `
+        <h4><span>Satranç Skor</span><span>${view.round}. Parti</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Taş</th><th class="num">Skor</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)}</td>
+              <td class="num">${p.color === 'w' ? '♔ Beyaz' : '♚ Siyah'}</td>
+              <td class="num"><strong>${p.score}</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
+    if (view.gameId === 'tavla') {
+      return `
+        <h4><span>Tavla (Hedef ${view.options.targetScore})</span><span>${view.round}. El</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Toplanan</th><th class="num">Skor</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)} (${p.color === 'w' ? '⚪' : '⚫'})</td>
+              <td class="num">${p.borneOff}/15</td>
+              <td class="num"><strong>${p.score}</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
+    if (view.gameId === 'uno') {
+      return `
+        <h4><span>UNO (Hedef ${view.options.targetScore})</span><span>${view.round}. El</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Kart</th><th class="num">Puan</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${escapeHtml(p.name)}</td>
+              <td class="num">${p.cardCount}</td>
+              <td class="num"><strong>${p.score}</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
+    if (view.gameId === 'monopoly') {
+      return `
+        <h4><span>Monopoly Varlık</span><span>Nakit / Net</span></h4>
+        <table class="score-table">
+          <tr><th>Oyuncu</th><th class="num">Nakit</th><th class="num">Servet</th></tr>
+          ${view.players.map((p) => `
+            <tr>
+              <td>${p.token} ${escapeHtml(p.name)}</td>
+              <td class="num">${p.bankrupt ? 'İflas' : `${p.money}₺`}</td>
+              <td class="num"><strong>${p.score}₺</strong></td>
+            </tr>`).join('')}
+        </table>`;
+    }
     return '';
   }
 
@@ -350,26 +645,760 @@
       </div>`;
   }
 
-  function getMoveTagForSeat(view, player, animateMove) {
-    if (!animateMove || !view.lastMove || view.lastMove.playerIndex !== player.seat) return '';
-    const m = view.lastMove;
-    if (view.gameId === 'okey') {
-      if (m.type === 'draw_deck') return '🀄 Ortadan Çekti';
-      if (m.type === 'draw_discard') return '⬅ Soldan Aldı';
-      if (m.type === 'discard') return '↗ Taş Attı';
-    } else if (view.gameId === 'pisti') {
-      if (m.type === 'pisti') return '🔥 PİŞTİ!';
-      if (m.type === 'capture') return `✨ +${m.capturedCount || ''} Aldı`;
-      if (m.type === 'play') return '🃏 Kart Attı';
-    } else if (view.gameId === 'batak') {
-      if (m.type === 'play') return '🃏 Oynadı';
-    } else if (view.gameId === 'blof') {
-      if (m.type === 'play') return `🎭 ${m.count} Kart Attı`;
-    } else if (view.gameId === 'papaz') {
-      if (m.type === 'pair') return '✨ Çift İndirdi';
-      if (m.type === 'draw') return '🤏 Kart Çekti';
-    }
+  function getMoveTagForSeat() {
     return '';
+  }
+
+  function renderUnoCardHtml(card, opts = {}) {
+    if (!card || opts.faceDown) {
+      return `<div class="uno-card uno-back ${opts.extraClass || ''}"><span class="uno-oval">UNO</span></div>`;
+    }
+    const symMap = { skip: '⊘', reverse: '⇄', draw2: '+2', wild: '🎨', wild4: '+4' };
+    const display = symMap[card.value] || card.value;
+    const cls = [
+      'uno-card',
+      `uno-${card.color}`,
+      opts.hand ? 'uno-hand-card' : '',
+      opts.playable ? 'playable' : '',
+      opts.disabled ? 'disabled' : '',
+      opts.extraClass || ''
+    ].filter(Boolean).join(' ');
+    return `
+      <div class="${cls}" ${opts.dataAttr || ''} title="${escapeHtml(card.value)}">
+        <span class="uno-corner top">${escapeHtml(display)}</span>
+        <span class="uno-oval">${escapeHtml(display)}</span>
+        <span class="uno-corner bot">${escapeHtml(display)}</span>
+      </div>`;
+  }
+
+  function renderOkeyCornerAndOpps(view, others, me, positions, isMyTurn, activeGame, drawAction, finishAction) {
+    let html = others.map((p, idx) => {
+      const pos = positions[idx] || 'pos-top';
+      const isTurn = activeGame && p.id === view.turnPlayerId;
+      const isVert = pos === 'pos-left' || pos === 'pos-right';
+      const rackStrip = isVert
+        ? `<div class="opp-istaka-v" title="${escapeHtml(p.name)} ıstakası"></div>`
+        : `<div class="opp-istaka-h" title="${escapeHtml(p.name)} ıstakası"></div>`;
+      const extraStatus = view.gameId === 'okey101'
+        ? (p.opened ? `<span class="pod-badge" style="color:#86efac">${p.openedMode === 'pairs' ? 'Çift' : 'Açtı'}</span>` : '')
+        : '';
+      return `
+        <div class="seat-slot ${pos}" data-seat-idx="${p.seat}">
+          ${rackStrip}
+          ${renderSeatBadge(p, `<span class="pod-badge">${p.score}p</span><span>${p.tileCount} taş</span>${extraStatus}`, isTurn)}
+        </div>`;
+    }).join('');
+
+    const rightP = others[0];
+    const topP = others[1];
+    const leftP = others[2];
+    const canDrawLeft = isMyTurn && view.phase === 'draw' && !!leftP?.topDiscard;
+    const canDropMine = isMyTurn && view.phase === 'discard';
+
+    html += `
+      <div class="corner-discard tl" data-corner-seat="${topP?.seat ?? ''}" title="${escapeHtml(topP?.name || '')} attığı taş">
+        ${topP?.topDiscard ? renderOkeyTileHtml(topP.topDiscard, view.okeySpec) : `<span class="corner-label">${escapeHtml(topP?.name || '')}</span>`}
+      </div>
+      <div class="corner-discard tr" data-corner-seat="${rightP?.seat ?? ''}" title="${escapeHtml(rightP?.name || '')} attığı taş">
+        ${rightP?.topDiscard ? renderOkeyTileHtml(rightP.topDiscard, view.okeySpec) : `<span class="corner-label">${escapeHtml(rightP?.name || '')}</span>`}
+      </div>
+      <div class="corner-discard bl ${canDrawLeft ? 'draw-ready' : ''}" data-corner-seat="${leftP?.seat ?? ''}"
+           ${canDrawLeft ? `data-action="${drawAction}" title="Soldan taş al"` : ''}>
+        ${leftP?.topDiscard ? renderOkeyTileHtml(leftP.topDiscard, view.okeySpec) : '<span class="corner-label">Sol Taş</span>'}
+        ${canDrawLeft ? '<span class="corner-label" style="color:#86efac">AL</span>' : ''}
+      </div>
+      <div class="corner-discard br ${canDropMine ? 'drop-ready' : ''}" data-corner-seat="${me?.seat ?? ''}"
+           ${canDropMine ? 'data-drop-discard="1" data-action="okey-discard-zone" title="Taşı buraya sürükle veya tıkla at"' : ''}>
+        ${me.topDiscard ? renderOkeyTileHtml(me.topDiscard, view.okeySpec) : '<span class="corner-label">Atılan</span>'}
+        ${canDropMine ? '<span class="corner-label" style="color:var(--gold)">BURAYA AT</span>' : ''}
+      </div>`;
+    return html;
+  }
+
+  function renderOkey101Parts(view, uiState, me, others, positions, isMyTurn, activeGame, animateDeal) {
+    const opponentsHtml = renderOkeyCornerAndOpps(view, others, me, positions, isMyTurn, activeGame, 'okey-draw-discard', 'okey-finish');
+    const canDraw = isMyTurn && view.phase === 'draw';
+    const canFinish = isMyTurn && view.phase === 'discard' && uiState.selectedOkeyTileId && me.hand?.length === 1;
+    const canAddToMeld = isMyTurn && view.phase === 'discard' && me.opened && !!uiState.selectedOkeyTileId && (me.hand?.length || 0) > 1;
+
+    const meldsHtml = view.tableMelds.length > 0
+      ? `<div class="okey101-melds-board">
+          ${view.tableMelds.map((m) => `
+            <div class="okey101-meld-group ${canAddToMeld && m.kind !== 'pair' ? 'can-add' : ''}"
+                 ${canAddToMeld && m.kind !== 'pair' ? `data-action="okey101-add-meld" data-meld-id="${escapeHtml(m.id)}" title="Seçili taşı bu pere işle"` : ''}>
+              <span class="meld-owner-tag">${escapeHtml(m.ownerName)}</span>
+              <div class="meld-tiles-row">
+                ${m.tiles.map((t) => renderOkeyTileHtml(t, view.okeySpec, { extraClass: 'meld-mini' })).join('')}
+              </div>
+            </div>`).join('')}
+        </div>`
+      : `<div class="okey101-empty-melds">Henüz açılmış per yok (${view.options.openThreshold} puan seri/per veya 5 çift ile açılır).</div>`;
+
+    let stagedTrayHtml = '';
+    if (uiState.okey101MeldMode) {
+      const handMap = new Map((me.hand || []).map((t) => [t.id, t]));
+      const pickTiles = (uiState.okey101PickIds || []).map((id) => handMap.get(id)).filter(Boolean);
+      const staged = (uiState.okey101StagedGroups || []).map((grp) => grp.map((id) => handMap.get(id)).filter(Boolean)).filter((g) => g.length > 0);
+      stagedTrayHtml = `
+        <div class="okey101-builder-bar">
+          <div class="builder-row">
+            <span>Seçilen (${pickTiles.length} taş):</span>
+            <button class="btn-secondary btn-sm" data-action="okey101-stage-group" ${pickTiles.length >= 2 ? '' : 'disabled'}>➕ Gruba Ekle</button>
+            <button class="btn-gold btn-sm" data-action="okey101-commit-melds" ${staged.length + (pickTiles.length >= 2 ? 1 : 0) > 0 ? '' : 'disabled'}>🚀 Masaya Aç (${staged.length}${pickTiles.length >= 2 ? '+1' : ''} grup)</button>
+            <button class="btn-ghost btn-sm" data-action="okey101-clear-build">Temizle</button>
+          </div>
+          ${staged.length > 0 ? `<div class="staged-preview">${staged.map((g, idx) => `<span class="pod-badge">Grup ${idx + 1}: ${g.map((x) => x.isFake ? '★' : x.number).join('-')}</span>`).join('')}</div>` : ''}
+        </div>`;
+    }
+
+    const centerHtml = `
+      <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
+      <div class="okey-center-board compact-101">
+        <div class="okey-pile-box">
+          ${renderOkeyTileHtml(view.gosterge, view.okeySpec)}
+          <small style="color:var(--gold);font-weight:700;">Gösterge (Okey: ${view.okeySpec.number})</small>
+        </div>
+        <div class="okey-pile-box">
+          <div class="okey-deck-wrap" data-okey-deck="1" ${canDraw ? 'data-action="okey-draw-deck" title="Ortadan taş çek"' : ''}>
+            ${renderOkeyTileHtml({ id: 'deck', number: 0 }, view.okeySpec, { faceDown: true, extraClass: canDraw ? 'selected' : '' })}
+            <span class="okey-deck-count">${view.deckCount}</span>
+          </div>
+          <small>${canDraw ? '👉 Çek' : 'Orta'}</small>
+        </div>
+        <div class="okey-pile-box">
+          <div class="okey-finish-zone" data-action="okey-finish" data-drop-finish="1"
+               style="${canFinish ? 'border-color:var(--gold);background:rgba(234,179,84,0.2)' : ''}">
+            <span style="font-size:1.2rem">🏁</span>
+            <small style="color:var(--gold);font-weight:700;">BİT</small>
+          </div>
+          <small>Son Taş</small>
+        </div>
+      </div>
+      ${meldsHtml}
+      ${stagedTrayHtml}`;
+
+    const rackSlots = uiState.okeyRackSlots || new Array(28).fill(null);
+    const tileById = new Map((me.hand || []).map((t) => [t.id, t]));
+    const pickSet = new Set(uiState.okey101PickIds || []);
+    const stagedSet = new Set((uiState.okey101StagedGroups || []).flat());
+    const renderRow = (offset) => {
+      let cells = '';
+      for (let i = 0; i < 14; i++) {
+        const slotIdx = offset + i;
+        const tid = rackSlots[slotIdx];
+        const tile = tid ? tileById.get(tid) : null;
+        const extra = [
+          tile && animateDeal ? 'anim-deal' : '',
+          tile && pickSet.has(tile.id) ? 'picked-101' : '',
+          tile && stagedSet.has(tile.id) ? 'staged-101' : ''
+        ].filter(Boolean).join(' ');
+        cells += `
+          <div class="istaka-slot" data-rack-slot="${slotIdx}">
+            ${tile ? renderOkeyTileHtml(tile, view.okeySpec, {
+              selected: !uiState.okey101MeldMode && uiState.selectedOkeyTileId === tile.id,
+              draggable: !uiState.okey101MeldMode,
+              extraClass: extra,
+              style: tile && animateDeal ? `--deal-delay:${slotIdx * 16}ms` : ''
+            }) : ''}
+          </div>`;
+      }
+      return `<div class="istaka-row">${cells}</div>`;
+    };
+
+    const readyHint = !me.opened
+      ? `Hazır: ${view.myBestOpenPoints}/${view.options.openThreshold}p`
+      : (me.openedMode === 'pairs' ? 'Çift Açık' : 'Seri Açık');
+
+    const autoBtnLabel = !me.opened && view.myPairCount >= 5 && view.myBestOpenPoints < view.options.openThreshold
+      ? `⚡ Oto Aç (${view.myPairCount} Çift)`
+      : `⚡ Oto Aç (${view.myBestOpenPoints}p)`;
+
+    const playerHtml = `
+      <div class="player-controls-bar">
+        <div class="controls-left">
+          <button class="btn-secondary btn-sm" data-action="okey-sort-sets">🀙🀙 Per/Çift</button>
+          <button class="btn-secondary btn-sm" data-action="okey-sort-runs">1·2·3 Seri</button>
+          ${isMyTurn && view.phase === 'discard' ? `
+            <button class="btn-gold btn-sm" data-action="okey101-auto-open">${autoBtnLabel}</button>
+            <button class="btn-secondary btn-sm ${uiState.okey101MeldMode ? 'active-pill' : ''}" data-action="okey101-toggle-build">
+              ${uiState.okey101MeldMode ? '✓ Seçimi Kapat' : '🧩 Grup Kur'}
+            </button>
+          ` : ''}
+        </div>
+        ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span><span>${readyHint}</span>`, isMyTurn && activeGame, '', true)}
+        <div class="controls-right">
+          ${isMyTurn && view.phase === 'discard' ? `
+            <button class="btn-primary btn-sm" data-action="okey-discard" ${uiState.selectedOkeyTileId ? '' : 'disabled'}>Taşı At</button>
+            <button class="btn-gold btn-sm" data-action="okey-finish" ${uiState.selectedOkeyTileId ? '' : 'disabled'}>🏁 Bit!</button>
+          ` : ''}
+        </div>
+      </div>
+      <div class="istaka" id="okey-istaka">
+        ${renderRow(0)}
+        ${renderRow(14)}
+      </div>`;
+
+    return { opponentsHtml, centerHtml, playerHtml };
+  }
+
+  function renderBlackjackParts(view, me, others, positions, isMyTurn, activeGame, animateDeal) {
+    const opponentsHtml = others.map((p, idx) => {
+      const pos = positions[idx] || 'pos-top';
+      const isTurn = view.phase === 'playing' && p.id === view.turnPlayerId;
+      const cardsWrap = (p.hands || []).map((h) => `
+        <div class="bj-mini-hand">
+          <div class="bj-mini-cards">${h.cards.map((c) => renderCardHtml(c, { extraClass: 'bj-card-sm' })).join('')}</div>
+          <span class="pod-badge">${h.busted ? 'Yandı' : (h.blackjack ? 'BJ!' : h.eval.total)} (${h.bet}₺)</span>
+        </div>`).join('');
+      const meta = `<span class="pod-badge">${p.chips}₺</span><span>${p.hasBet ? `${p.pendingBet}₺` : 'Bahis...'}</span>`;
+      return `
+        <div class="seat-slot ${pos}" data-seat-idx="${p.seat}" style="flex-direction:column;">
+          ${renderSeatBadge(p, meta, isTurn)}
+          ${cardsWrap}
+        </div>`;
+    }).join('');
+
+    const dealerCardsHtml = (view.dealerCards || []).map((c, idx) =>
+      renderCardHtml(c, {
+        faceDown: c === null,
+        extraClass: animateDeal ? 'anim-deal' : '',
+        style: animateDeal ? `--deal-delay:${idx * 70}ms` : ''
+      })
+    ).join('');
+
+    const betBar = view.phase === 'betting' && !me.hasBet
+      ? `<div class="bid-panel" style="margin-top:8px;">
+          <strong style="width:100%;text-align:center;color:var(--gold);font-size:0.86rem;">Bahis Çipini Seç (Mevcut: ${me.chips}₺)</strong>
+          ${[25, 50, 100, 250].filter((v) => v <= me.chips).map((v) => `<button class="btn-gold btn-sm" data-bj-bet="${v}">${v}₺</button>`).join('')}
+          <button class="btn-primary btn-sm" data-bj-bet="allin">Rest (${me.chips}₺)</button>
+        </div>`
+      : '';
+
+    const centerHtml = `
+      <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
+      <div class="bj-dealer-zone">
+        <div class="bj-dealer-head">
+          <span>🎩 KRUPİYE (KASA)</span>
+          <span class="pod-badge">Skor: ${escapeHtml(view.dealerTotalText)}</span>
+        </div>
+        <div class="bj-cards-row">${dealerCardsHtml || '<small style="color:var(--text-muted)">Bahisler bekleniyor...</small>'}</div>
+        <div class="bj-felt-arc">BLACKJACK 3:2 ÖDER · KRUPİYE 17'DE KALIR</div>
+      </div>
+      ${betBar}`;
+
+    const myHandsHtml = (me.hands || []).map((h, hIdx) => {
+      const isActiveHand = view.phase === 'playing' && isMyTurn && hIdx === me.activeHandIdx;
+      const badge = h.busted ? `YANDI (${h.eval.total})` : (h.blackjack ? 'BLACKJACK!' : `${h.eval.total}${h.eval.isSoft ? ' (Yumuşak)' : ''}`);
+      return `
+        <div class="bj-player-hand ${isActiveHand ? 'active' : ''}">
+          <div class="bj-cards-row">
+            ${h.cards.map((c, cIdx) => renderCardHtml(c, {
+              hand: true,
+              extraClass: animateDeal ? 'anim-deal' : '',
+              style: animateDeal ? `--deal-delay:${cIdx * 65}ms` : ''
+            })).join('')}
+          </div>
+          <div class="bj-hand-meta">
+            <span class="pod-badge">${badge}</span>
+            <small>Bahis: ${h.bet}₺</small>
+          </div>
+        </div>`;
+    }).join('');
+
+    const curH = me.hands?.[me.activeHandIdx];
+    const canAct = view.phase === 'playing' && isMyTurn && !!curH;
+    const canDouble = canAct && curH.cards.length === 2 && me.chips >= curH.bet;
+    const valFn = (c) => (c.rank === 'A' ? 11 : (['K', 'Q', 'J', '10'].includes(c.rank) ? 10 : Number(c.rank)));
+    const canSplit = canAct && me.hands.length === 1 && curH.cards.length === 2 && valFn(curH.cards[0]) === valFn(curH.cards[1]) && me.chips >= curH.bet;
+
+    const playerHtml = `
+      <div class="player-controls-bar">
+        <div class="controls-left">
+          ${canAct ? `
+            <button class="btn-primary btn-sm" data-action="bj-hit">🃏 Kart Çek</button>
+            <button class="btn-secondary btn-sm" data-action="bj-stand">✋ Kal</button>
+          ` : ''}
+        </div>
+        ${renderSeatBadge(me, `<span class="pod-badge">${me.chips}₺</span><span>${view.phase === 'betting' ? (me.hasBet ? `Bahis: ${me.pendingBet}₺` : 'Bahis Bekliyor') : (isMyTurn ? 'Sıra Sende' : 'Bekliyor')}</span>`, isMyTurn && activeGame, '', true)}
+        <div class="controls-right">
+          ${canDouble ? `<button class="btn-gold btn-sm" data-action="bj-double">2x Katla</button>` : ''}
+          ${canSplit ? `<button class="btn-gold btn-sm" data-action="bj-split">✂ Böl</button>` : ''}
+        </div>
+      </div>
+      <div class="cards-hand-wrap"><div class="bj-my-hands-wrap">${myHandsHtml || '<span class="hint-text">Bahis onayı sonrasında kartlar dağıtılacak.</span>'}</div></div>`;
+
+    return { opponentsHtml, centerHtml, playerHtml };
+  }
+
+  function renderPokerParts(view, me, others, positions, isMyTurn, activeGame, animateDeal) {
+    const opponentsHtml = others.map((p, idx) => {
+      const pos = positions[idx] || 'pos-top';
+      const isTurn = activeGame && p.id === view.turnPlayerId;
+      const isDealer = p.seat === view.dealerSeat;
+      const holeHtml = p.eliminated ? '' : `
+        <div class="poker-mini-hole">
+          ${p.hand
+            ? p.hand.map((c) => renderCardHtml(c, { extraClass: 'bj-card-sm' })).join('')
+            : Array.from({ length: p.cardCount || 0 }, () => '<div class="card-visual back bj-card-sm"></div>').join('')}
+        </div>`;
+      const meta = `<span class="pod-badge">${p.chips}</span>${isDealer ? '<span class="dealer-btn-pill">D</span>' : ''}${p.bet > 0 ? `<span>Bahis: ${p.bet}</span>` : ''}${p.lastLabel ? `<span>· ${escapeHtml(p.lastLabel)}</span>` : ''}`;
+      return `
+        <div class="seat-slot ${pos}" data-seat-idx="${p.seat}" style="flex-direction:column;">
+          ${renderSeatBadge(p, meta, isTurn, p.folded || p.eliminated ? 'eliminated' : '')}
+          ${holeHtml}
+        </div>`;
+    }).join('');
+
+    const streetMap = { preflop: 'PRE-FLOP', flop: 'FLOP', turn: 'TURN', river: 'RIVER', round_over: 'SHOWDOWN', match_over: 'MAÇ SONU' };
+    const boardSlots = Array.from({ length: 5 }, (_, i) => {
+      const c = view.communityCards[i];
+      return c
+        ? renderCardHtml(c, { extraClass: 'poker-comm-card' })
+        : `<div class="poker-comm-placeholder"></div>`;
+    }).join('');
+
+    const centerHtml = `
+      <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
+      <div class="poker-center-felt">
+        <div class="poker-pot-row">
+          <span class="poker-pot-badge">🏆 POT: ${view.pot}</span>
+          <span class="pod-badge">${streetMap[view.phase] || ''}</span>
+        </div>
+        <div class="poker-community-row">${boardSlots}</div>
+      </div>`;
+
+    const owed = Math.max(0, view.currentBet - me.bet);
+    const maxStreet = me.bet + me.chips;
+    const minRaiseTarget = Math.min(maxStreet, view.currentBet + view.minRaise);
+    const potRaiseTarget = Math.min(maxStreet, Math.max(minRaiseTarget, view.currentBet + Math.max(view.minRaise, view.pot)));
+    const canRaise = isMyTurn && activeGame && !me.folded && me.chips > owed && maxStreet > view.currentBet;
+
+    const myCardsHtml = (me.hand || []).map((c, idx) =>
+      renderCardHtml(c, {
+        hand: true,
+        extraClass: [me.folded ? 'disabled' : '', animateDeal ? 'anim-deal' : ''].filter(Boolean).join(' '),
+        style: animateDeal ? `--deal-delay:${idx * 70}ms` : ''
+      })
+    ).join('');
+
+    const playerHtml = `
+      <div class="player-controls-bar">
+        <div class="controls-left">
+          ${isMyTurn && activeGame && !me.folded ? `
+            <button class="btn-danger btn-sm" data-action="poker-fold">Pas Geç</button>
+            ${owed === 0
+              ? `<button class="btn-secondary btn-sm" data-action="poker-check">✓ Çek (Check)</button>`
+              : `<button class="btn-primary btn-sm" data-action="poker-call">Gör (${Math.min(me.chips, owed)})</button>`}
+          ` : ''}
+          ${view.myBestHand ? `<span class="pod-badge">El: ${escapeHtml(view.myBestHand)}</span>` : ''}
+        </div>
+        ${renderSeatBadge(me, `<span class="pod-badge">${me.chips} Çip</span>${me.seat === view.dealerSeat ? '<span class="dealer-btn-pill">D</span>' : ''}<span>${me.bet > 0 ? `Masada: ${me.bet}` : (isMyTurn ? 'Sıra Sende' : 'Bekliyor')}</span>`, isMyTurn && activeGame, me.folded ? 'eliminated' : '', true)}
+        <div class="controls-right">
+          ${canRaise ? `
+            <button class="btn-gold btn-sm" data-poker-raise="${minRaiseTarget}">Artır ${minRaiseTarget}</button>
+            ${potRaiseTarget > minRaiseTarget && potRaiseTarget < maxStreet ? `<button class="btn-gold btn-sm" data-poker-raise="${potRaiseTarget}">Pot ${potRaiseTarget}</button>` : ''}
+            <button class="btn-primary btn-sm" data-poker-raise="allin">Rest (${maxStreet})</button>
+          ` : ''}
+        </div>
+      </div>
+      <div class="cards-hand-wrap"><div class="cards-hand">${myCardsHtml || '<span class="hint-text">Bu elde elindesin veya izlemedesin.</span>'}</div></div>`;
+
+    return { opponentsHtml, centerHtml, playerHtml };
+  }
+
+  function renderSatrancParts(view, uiState, me, others, isMyTurn) {
+    const CHESS_GLYPHS = {
+      wK: '♔', wQ: '♕', wR: '♖', wB: '♗', wN: '♘', wP: '♙',
+      bK: '♚', bQ: '♛', bR: '♜', bB: '♝', bN: '♞', bP: '♟'
+    };
+    const opp = others[0] || view.players.find((p) => p.id !== me.id) || view.players[0];
+    const flipped = uiState.chessFlipped !== null ? uiState.chessFlipped : (me.color === 'b');
+    const rowOrder = flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const colOrder = flipped ? [7, 6, 5, 4, 3, 2, 1, 0] : [0, 1, 2, 3, 4, 5, 6, 7];
+    const sel = uiState.chessSelected;
+    const legalFromSel = sel
+      ? (view.legalMoves || []).filter((m) => m.fromR === sel.r && m.fromC === sel.c)
+      : [];
+    const legalMap = new Map(legalFromSel.map((m) => [`${m.toR},${m.toC}`, m]));
+
+    const oppCaptured = (opp.color === 'w' ? view.capturedByW : view.capturedByB).map((t) => CHESS_GLYPHS[(opp.color === 'w' ? 'b' : 'w') + t]).join('');
+    const myCaptured = (me.color === 'w' ? view.capturedByW : view.capturedByB).map((t) => CHESS_GLYPHS[(me.color === 'w' ? 'b' : 'w') + t]).join('');
+
+    let squaresHtml = '';
+    for (const r of rowOrder) {
+      for (const c of colOrder) {
+        const piece = view.board[r][c];
+        const isDark = (r + c) % 2 === 1;
+        const isSel = sel && sel.r === r && sel.c === c;
+        const isLast = view.lastMove && ((view.lastMove.fromR === r && view.lastMove.fromC === c) || (view.lastMove.toR === r && view.lastMove.toC === c));
+        const isCheck = view.inCheck && view.inCheck.r === r && view.inCheck.c === c;
+        const legalMove = legalMap.get(`${r},${c}`);
+        const cls = [
+          'chess-sq',
+          isDark ? 'dark' : 'light',
+          isSel ? 'selected' : '',
+          isLast ? 'last-move' : '',
+          isCheck ? 'in-check' : '',
+          legalMove ? (piece || legalMove.enPassantCapture ? 'legal-capture' : 'legal-move') : ''
+        ].filter(Boolean).join(' ');
+
+        const pieceHtml = piece
+          ? `<span class="chess-piece ${piece.color === 'w' ? 'white' : 'black'}">${CHESS_GLYPHS[piece.color + piece.type]}</span>`
+          : '';
+        const coord = `${r === rowOrder[7] ? `<span class="sq-file">${'abcdefgh'[c]}</span>` : ''}${c === colOrder[0] ? `<span class="sq-rank">${8 - r}</span>` : ''}`;
+        squaresHtml += `<div class="${cls}" data-chess-sq="${r},${c}">${coord}${pieceHtml}</div>`;
+      }
+    }
+
+    const promoBar = uiState.chessPromoPending
+      ? `<div class="chess-promo-bar">
+          <strong>Piyon Terfisi Seç:</strong>
+          ${['Q', 'R', 'B', 'N'].map((pt) => `<button class="btn-gold btn-sm" data-chess-promo="${pt}">${CHESS_GLYPHS[me.color + pt]}</button>`).join('')}
+          <button class="btn-ghost btn-sm" data-action="chess-promo-cancel">İptal</button>
+        </div>`
+      : '';
+
+    const movesFormatted = [];
+    for (let i = 0; i < view.moveHistory.length; i += 2) {
+      movesFormatted.push(`${i / 2 + 1}. ${view.moveHistory[i]}${view.moveHistory[i + 1] ? ' ' + view.moveHistory[i + 1] : ''}`);
+    }
+
+    const centerHtml = `
+      <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
+      <div class="chess-arena">
+        <div class="chess-opp-strip">
+          ${renderSeatBadge(opp, `<span class="pod-badge">${opp.color === 'w' ? '♔ Beyaz' : '♚ Siyah'}</span><span>Skor: ${opp.score}</span><span class="chess-caps">${oppCaptured}</span>`, view.phase === 'playing' && opp.id === view.turnPlayerId)}
+          <div style="display:flex;gap:6px;">
+            <button class="btn-secondary btn-sm" data-action="chess-flip">🔄 Çevir</button>
+            ${view.phase === 'playing' ? `<button class="btn-danger btn-sm" data-action="chess-resign">🏳️ Pes</button>` : ''}
+          </div>
+        </div>
+        ${promoBar}
+        <div class="chess-board-wrap">
+          <div class="chess-board">${squaresHtml}</div>
+          <div class="chess-moves-panel">
+            <strong>Hamleler</strong>
+            <div class="chess-moves-list">${movesFormatted.slice(-14).map((m) => `<span>${escapeHtml(m)}</span>`).join('') || '<small>Henüz hamle yok</small>'}</div>
+          </div>
+        </div>
+      </div>`;
+
+    const playerHtml = `
+      <div class="player-controls-bar">
+        <div class="controls-left"><span class="chess-caps">${myCaptured ? `Alınan: ${myCaptured}` : ''}</span></div>
+        ${renderSeatBadge(me, `<span class="pod-badge">${me.color === 'w' ? '♔ Beyaz' : '♚ Siyah'}</span><span>${isMyTurn && view.phase === 'playing' ? 'Sıra Sende' : 'Bekliyor'}</span>`, isMyTurn && view.phase === 'playing', '', true)}
+        <div class="controls-right"><span class="hint-text">Skor: ${me.score}</span></div>
+      </div>`;
+
+    return { opponentsHtml: '', centerHtml, playerHtml };
+  }
+
+  function renderTavlaParts(view, uiState, me, others, isMyTurn) {
+    const opp = others[0] || view.players.find((p) => p.id !== me.id) || view.players[0];
+    const bottomColor = me.color || 'w';
+    const topLeftPts = bottomColor === 'w' ? [13, 14, 15, 16, 17, 18] : [12, 11, 10, 9, 8, 7];
+    const topRightPts = bottomColor === 'w' ? [19, 20, 21, 22, 23, 24] : [6, 5, 4, 3, 2, 1];
+    const botLeftPts = bottomColor === 'w' ? [12, 11, 10, 9, 8, 7] : [13, 14, 15, 16, 17, 18];
+    const botRightPts = bottomColor === 'w' ? [6, 5, 4, 3, 2, 1] : [19, 20, 21, 22, 23, 24];
+
+    const selFrom = uiState.tavlaSelectedFrom;
+    const legal = view.legalMoves || [];
+    const movableFromSet = new Set(legal.map((m) => String(m.from)));
+    const targetsFromSel = selFrom !== null
+      ? legal.filter((m) => String(m.from) === String(selFrom))
+      : [];
+    const targetByTo = new Map();
+    for (const m of targetsFromSel) {
+      if (!targetByTo.has(String(m.to))) targetByTo.set(String(m.to), m);
+    }
+
+    const renderPoint = (pt, isTop) => {
+      const val = view.board.points[pt];
+      const count = Math.abs(val);
+      const checkerColor = val > 0 ? 'w' : 'b';
+      const isSelected = String(selFrom) === String(pt);
+      const targetMove = targetByTo.get(String(pt));
+      const canSelect = selFrom === null && isMyTurn && view.phase === 'move' && movableFromSet.has(String(pt));
+      const darkTri = pt % 2 === 1;
+      const cls = [
+        'tavla-pt',
+        isTop ? 'top' : 'bottom',
+        darkTri ? 'tri-dark' : 'tri-light',
+        isSelected ? 'selected' : '',
+        canSelect ? 'movable' : '',
+        targetMove ? 'target' : ''
+      ].filter(Boolean).join(' ');
+
+      const shown = Math.min(count, 5);
+      const checkers = Array.from({ length: shown }, (_, i) => {
+        const label = (i === shown - 1 && count > 5) ? String(count) : '';
+        return `<div class="tavla-checker ${checkerColor}">${label}</div>`;
+      }).join('');
+
+      return `
+        <div class="${cls}" data-tavla-point="${pt}">
+          <div class="tavla-pt-num">${pt}</div>
+          <div class="tavla-stack">${checkers}</div>
+          ${targetMove ? `<span class="tavla-die-hint">${targetMove.die}</span>` : ''}
+        </div>`;
+    };
+
+    const canSelectBar = isMyTurn && view.phase === 'move' && movableFromSet.has('bar');
+    const barSelected = selFrom === 'bar';
+    const canBearOffTarget = targetByTo.has('off');
+    const diceShown = view.dice.length > 0 ? view.dice : (view.lastRolledDice || []);
+
+    const renderDie = (d) => {
+      const used = view.dice.length > 0 && !view.remainingDice.includes(d);
+      return `<div class="tavla-die ${used ? 'used' : ''}">${d}</div>`;
+    };
+
+    const centerHtml = `
+      <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
+      <div class="tavla-arena">
+        <div class="tavla-header-strip">
+          ${renderSeatBadge(opp, `<span class="pod-badge">${opp.color === 'w' ? '⚪ Beyaz' : '⚫ Siyah'}</span><span>Toplanan: ${opp.borneOff}/15</span><span>Skor: ${opp.score}</span>`, view.phase !== 'round_over' && opp.id === view.turnPlayerId)}
+          <div class="tavla-dice-bar">
+            ${diceShown.map((d) => renderDie(d)).join('')}
+            ${isMyTurn && view.phase === 'roll'
+              ? `<button class="btn-primary btn-sm" data-action="tavla-roll">🎲 Zar At</button>`
+              : ''}
+            ${view.remainingDice.length > 0 ? `<small style="color:var(--gold)">Kalan: ${view.remainingDice.join('-')}</small>` : ''}
+          </div>
+        </div>
+        <div class="tavla-board">
+          <div class="tavla-half">
+            <div class="tavla-row">${topLeftPts.map((pt) => renderPoint(pt, true)).join('')}</div>
+            <div class="tavla-row">${botLeftPts.map((pt) => renderPoint(pt, false)).join('')}</div>
+          </div>
+          <div class="tavla-bar ${barSelected ? 'selected' : ''} ${canSelectBar ? 'movable' : ''}" data-tavla-point="bar" title="Kırık Pullar">
+            <div class="tavla-bar-group">
+              ${Array.from({ length: view.board.bar[opp.color] }, () => `<div class="tavla-checker ${opp.color}"></div>`).join('')}
+            </div>
+            <span class="tavla-bar-label">BAR</span>
+            <div class="tavla-bar-group">
+              ${Array.from({ length: view.board.bar[me.color] }, () => `<div class="tavla-checker ${me.color}"></div>`).join('')}
+            </div>
+          </div>
+          <div class="tavla-half">
+            <div class="tavla-row">${topRightPts.map((pt) => renderPoint(pt, true)).join('')}</div>
+            <div class="tavla-row">${botRightPts.map((pt) => renderPoint(pt, false)).join('')}</div>
+          </div>
+          <div class="tavla-off-tray ${canBearOffTarget ? 'target' : ''}" data-tavla-point="off" title="Pul Toplama Alanı">
+            <small>Topla</small>
+            <span class="pod-badge">${view.board.borneOff[me.color]}/15</span>
+            ${canBearOffTarget ? `<span class="tavla-die-hint">${targetByTo.get('off').die}</span>` : ''}
+          </div>
+        </div>
+      </div>`;
+
+    const playerHtml = `
+      <div class="player-controls-bar">
+        <div class="controls-left"><span class="hint-text">${isMyTurn && view.phase === 'move' ? (selFrom ? 'Hedef üçgene veya Topla alanına tıkla' : 'Kendi puluna tıkla (ya da bar)') : ''}</span></div>
+        ${renderSeatBadge(me, `<span class="pod-badge">${me.color === 'w' ? '⚪ Beyaz' : '⚫ Siyah'}</span><span>Toplanan: ${me.borneOff}/15 · Skor: ${me.score}</span>`, isMyTurn && view.phase !== 'round_over', '', true)}
+        <div class="controls-right"></div>
+      </div>`;
+
+    return { opponentsHtml: '', centerHtml, playerHtml };
+  }
+
+  function renderUnoParts(view, uiState, me, others, positions, isMyTurn, activeGame, animateDeal) {
+    const opponentsHtml = others.map((p, idx) => {
+      const pos = positions[idx] || 'pos-top';
+      const isTurn = activeGame && p.id === view.turnPlayerId;
+      const miniCount = Math.min(p.cardCount, 7);
+      const backs = Array.from({ length: miniCount }, () => '<div class="uno-mini-back"></div>').join('');
+      const unoTag = p.cardCount === 1
+        ? (p.saidUno
+          ? `<span class="pod-badge" style="background:#dc2626;color:#fff;">🔥 UNO!</span>`
+          : `<button class="btn-danger btn-sm" style="padding:2px 8px;font-size:0.7rem;" data-uno-catch="${escapeHtml(p.id)}">🚨 Yakala!</button>`)
+        : '';
+      return `
+        <div class="seat-slot ${pos}" data-seat-idx="${p.seat}" style="flex-direction:column;">
+          ${renderSeatBadge(p, `<span class="pod-badge">${p.score}p</span><span>${p.cardCount} kart</span>${unoTag}`, isTurn)}
+          <div class="mini-fan">${backs}</div>
+        </div>`;
+    }).join('');
+
+    const colorNames = { red: 'Kırmızı', blue: 'Mavi', green: 'Yeşil', yellow: 'Sarı' };
+    const colorHex = { red: '#ef4444', blue: '#3b82f6', green: '#22c55e', yellow: '#eab308' };
+    const canDraw = isMyTurn && view.phase === 'playing' && !view.drawnPlayableCardId;
+    const playableSet = new Set(view.playableIds || []);
+
+    const wildPicker = uiState.unoPendingWildCardId
+      ? `<div class="uno-color-picker">
+          <strong>Yeni Renk Seç:</strong>
+          <div class="uno-color-btns">
+            ${['red', 'blue', 'green', 'yellow'].map((col) => `
+              <button class="uno-color-dot" style="background:${colorHex[col]}" data-uno-wild-color="${col}">${colorNames[col]}</button>
+            `).join('')}
+            <button class="btn-ghost btn-sm" data-action="uno-cancel-wild">İptal</button>
+          </div>
+        </div>`
+      : '';
+
+    const centerHtml = `
+      <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
+      <div class="uno-center-info">
+        <span class="uno-active-color" style="border-color:${colorHex[view.activeColor]};color:${colorHex[view.activeColor]};">● ${colorNames[view.activeColor] || ''}</span>
+        <span class="pod-badge">${view.direction === 1 ? '↻ Saat Yönü' : '↺ Ters Yön'}</span>
+      </div>
+      <div class="center-row">
+        <div class="okey-pile-box" data-card-deck="1" ${canDraw ? 'data-action="uno-draw" title="Kart Çek"' : ''}>
+          <span>Deste (${view.deckCount})</span>
+          ${renderUnoCardHtml(null, { faceDown: true, extraClass: canDraw ? 'playable' : '' })}
+        </div>
+        <div class="okey-pile-box" data-uno-pile="1">
+          <span>Açık Kart</span>
+          ${renderUnoCardHtml(view.topCard)}
+        </div>
+      </div>
+      ${wildPicker}`;
+
+    const myCardsHtml = (me.hand || []).map((c, idx) => {
+      const canPlay = isMyTurn && view.phase === 'playing' && playableSet.has(c.id);
+      return renderUnoCardHtml(c, {
+        hand: true,
+        playable: canPlay,
+        disabled: isMyTurn && view.phase === 'playing' && !canPlay,
+        extraClass: animateDeal ? 'anim-deal' : '',
+        style: animateDeal ? `--deal-delay:${idx * 40}ms` : '',
+        dataAttr: canPlay ? `data-uno-play="${escapeHtml(c.id)}"` : ''
+      });
+    }).join('');
+
+    const playerHtml = `
+      <div class="player-controls-bar">
+        <div class="controls-left">
+          ${me.hand?.length <= 2 && !me.saidUno && view.phase === 'playing'
+            ? `<button class="btn-danger btn-sm" data-action="uno-call">🔥 UNO! DİYE BAĞIR</button>`
+            : ''}
+          ${isMyTurn && view.drawnPlayableCardId
+            ? `<button class="btn-secondary btn-sm" data-action="uno-pass">Çektiğimi Tut & Sıra Geç</button>`
+            : ''}
+        </div>
+        ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span><span>${me.saidUno ? '🔥 UNO!' : `${me.cardCount} kart`}</span>`, isMyTurn && activeGame, '', true)}
+        <div class="controls-right"></div>
+      </div>
+      <div class="cards-hand-wrap"><div class="cards-hand">${myCardsHtml}</div></div>`;
+
+    return { opponentsHtml, centerHtml, playerHtml };
+  }
+
+  function renderMonopolyParts(view, uiState, me, isMyTurn) {
+    const playerById = new Map(view.players.map((p) => [p.id, p]));
+    const gridPos = (id) => {
+      if (id <= 10) return `grid-row:11;grid-column:${11 - id};`;
+      if (id <= 19) return `grid-row:${21 - id};grid-column:1;`;
+      if (id <= 30) return `grid-row:1;grid-column:${id - 19};`;
+      return `grid-row:${id - 29};grid-column:11;`;
+    };
+
+    const curPlayer = view.players.find((p) => p.id === view.turnPlayerId) || view.players[0];
+    const selSpaceId = uiState.monopolySelectedSpaceId !== null && uiState.monopolySelectedSpaceId !== undefined
+      ? uiState.monopolySelectedSpaceId
+      : curPlayer.pos;
+    const selSpace = view.spaces[selSpaceId] || view.spaces[0];
+    const selPs = view.propState[selSpace.id];
+    const selOwner = selPs?.ownerId ? playerById.get(selPs.ownerId) : null;
+
+    const spacesHtml = view.spaces.map((s) => {
+      const ps = view.propState[s.id];
+      const owner = ps?.ownerId ? playerById.get(ps.ownerId) : null;
+      const occupants = view.players.filter((p) => !p.bankrupt && p.pos === s.id);
+      const housesLabel = ps?.houses > 0
+        ? (ps.houses === 5 ? '<span class="mono-houses">🏨</span>' : `<span class="mono-houses">${'🏠'.repeat(ps.houses)}</span>`)
+        : '';
+      const isSelected = s.id === selSpace.id;
+      const isCurPos = s.id === curPlayer.pos;
+      const tokensHtml = occupants.map((p) => `<span class="mono-tok" style="background:${p.tokenColor}" title="${escapeHtml(p.name)}">${p.token}</span>`).join('');
+      const barHtml = s.color ? `<div class="mono-color-bar" style="background:${s.color}"></div>` : '';
+      return `
+        <div class="mono-cell ${isSelected ? 'selected' : ''} ${isCurPos ? 'active-pos' : ''} ${ps?.mortgaged ? 'mortgaged' : ''}"
+             style="${gridPos(s.id)}${owner ? `border-color:${owner.tokenColor};` : ''}"
+             data-mono-space="${s.id}">
+          ${barHtml}
+          <div class="mono-cell-name">${escapeHtml(s.short || s.name)}</div>
+          ${s.price ? `<div class="mono-cell-price">${ps?.mortgaged ? 'İPOT' : `${s.price}₺`}</div>` : ''}
+          ${housesLabel}
+          ${owner ? `<span class="mono-owner-dot" style="background:${owner.tokenColor}"></span>` : ''}
+          <div class="mono-tokens">${tokensHtml}</div>
+        </div>`;
+    }).join('');
+
+    const playersStrip = view.players.map((p) => `
+      <div class="mono-player-chip ${p.id === view.turnPlayerId ? 'turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="border-left:4px solid ${p.tokenColor}">
+        <span>${p.token} ${escapeHtml(p.name)}</span>
+        <strong>${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
+        ${p.inJail ? '<small>🔒</small>' : ''}
+      </div>`).join('');
+
+    const curSpace = view.spaces[me.pos];
+    const canBuy = isMyTurn && view.turnPhase === 'buy_or_pass';
+    const canEnd = isMyTurn && view.turnPhase === 'end_turn';
+    const diceHtml = view.lastDice.length === 2
+      ? `<span class="pod-badge">🎲 ${view.lastDice[0]} + ${view.lastDice[1]}</span>`
+      : '';
+
+    const canManageSelected = selPs && selPs.ownerId === me.id && isMyTurn;
+    const isPropType = selSpace.type === 'prop';
+    const myProps = view.spaces.filter((s) => view.propState[s.id]?.ownerId === me.id);
+
+    const centerHtml = `
+      <div class="mono-board">
+        ${spacesHtml}
+        <div class="mono-center">
+          <div class="mono-title-row">
+            <strong style="color:var(--gold);letter-spacing:1px;">🎩 MONOPOLY</strong>
+            ${diceHtml}
+          </div>
+          <div class="mono-players-strip">${playersStrip}</div>
+          <div class="mono-action-banner">${escapeHtml(view.lastActionText)}</div>
+          ${view.lastCardText ? `<div class="mono-card-banner">${escapeHtml(view.lastCardText)}</div>` : ''}
+
+          <div class="mono-controls-row">
+            ${isMyTurn && view.turnPhase === 'roll' ? `
+              ${me.inJail && me.money >= 50 ? `<button class="btn-secondary btn-sm" data-action="mono-pay-jail">💳 50₺ Çık</button>` : ''}
+              ${me.inJail && me.jailCards > 0 ? `<button class="btn-gold btn-sm" data-action="mono-jail-card">🎫 Kart Kullan</button>` : ''}
+              <button class="btn-primary btn-sm" data-action="mono-roll">🎲 Zar At</button>
+            ` : ''}
+            ${canBuy ? `
+              <button class="btn-primary btn-sm" data-action="mono-buy" ${me.money >= curSpace.price ? '' : 'disabled'}>🏡 Al (${curSpace.price}₺)</button>
+              <button class="btn-secondary btn-sm" data-action="mono-pass-buy">Alma</button>
+            ` : ''}
+            ${canEnd ? `
+              ${me.money >= 0
+                ? `<button class="btn-primary btn-sm" data-action="mono-end-turn">✅ Sırayı Bitir</button>`
+                : `<button class="btn-danger btn-sm" data-action="mono-bankrupt">🏳️ İflas Et (${me.money}₺)</button>`}
+            ` : ''}
+          </div>
+
+          <div class="mono-inspector">
+            <div class="mono-insp-head" style="${selSpace.color ? `background:${selSpace.color};color:#fff` : ''}">
+              <strong>${escapeHtml(selSpace.name)}</strong>
+              <span>${selSpace.price ? `${selSpace.price}₺` : ''}</span>
+            </div>
+            <div class="mono-insp-body">
+              <div>${selOwner ? `Sahip: ${selOwner.token} ${escapeHtml(selOwner.name)}${selPs.mortgaged ? ' (İpotekli)' : ''}` : (selSpace.price ? 'Sahipsiz — Satın alınabilir' : 'Özel Kare')}</div>
+              ${isPropType ? `<div style="font-size:0.72rem;color:var(--text-muted)">Kira: ${selSpace.rent[0]}₺ · Ev: ${selSpace.houseCost}₺ · Mevcut: ${selPs?.houses === 5 ? 'Otel 🏨' : `${selPs?.houses || 0} Ev`}</div>` : ''}
+              ${canManageSelected ? `
+                <div class="mono-insp-actions">
+                  ${isPropType ? `<button class="btn-gold btn-sm" data-mono-act="BUILD_HOUSE" data-space-id="${selSpace.id}">🏠 Ev Kur</button>` : ''}
+                  ${isPropType && selPs.houses > 0 ? `<button class="btn-secondary btn-sm" data-mono-act="SELL_HOUSE" data-space-id="${selSpace.id}">🔨 Ev Sat</button>` : ''}
+                  ${!selPs.mortgaged ? `<button class="btn-secondary btn-sm" data-mono-act="MORTGAGE" data-space-id="${selSpace.id}">🏦 İpotek</button>` : `<button class="btn-gold btn-sm" data-mono-act="UNMORTGAGE" data-space-id="${selSpace.id}">✅ Kaldır</button>`}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          ${myProps.length > 0 ? `
+            <div class="mono-my-deeds">
+              ${myProps.map((s) => `<button class="deed-chip ${s.id === selSpace.id ? 'active' : ''}" style="border-top:3px solid ${s.color || '#64748b'}" data-mono-space="${s.id}">${escapeHtml(s.short)}</button>`).join('')}
+            </div>` : ''}
+        </div>
+      </div>`;
+
+    return { opponentsHtml: '', centerHtml, playerHtml: '' };
   }
 
   function getSeatDirectionForPlayer(playersCount, meSeat, targetSeat) {
@@ -392,8 +1421,28 @@
     const animateMove = !!uiState.animateMove;
     const animateDeal = !!uiState.animateDeal;
 
-    // 1) Spatial Opponents HTML
+    // Dispatch dedicated renderers for the 7 expanded games
+    const customRenderers = {
+      okey101: () => renderOkey101Parts(view, uiState, me, others, positions, isMyTurn, activeGame, animateDeal),
+      blackjack: () => renderBlackjackParts(view, me, others, positions, isMyTurn, activeGame, animateDeal),
+      poker: () => renderPokerParts(view, me, others, positions, isMyTurn, activeGame, animateDeal),
+      satranc: () => renderSatrancParts(view, uiState, me, others, isMyTurn),
+      tavla: () => renderTavlaParts(view, uiState, me, others, isMyTurn),
+      uno: () => renderUnoParts(view, uiState, me, others, positions, isMyTurn, activeGame, animateDeal),
+      monopoly: () => renderMonopolyParts(view, uiState, me, isMyTurn)
+    };
+
     let opponentsHtml = '';
+    let centerHtml = '';
+    let playerHtml = '';
+
+    if (customRenderers[view.gameId]) {
+      const custom = customRenderers[view.gameId]();
+      opponentsHtml = custom.opponentsHtml;
+      centerHtml = custom.centerHtml;
+      playerHtml = custom.playerHtml;
+    } else {
+    // 1) Spatial Opponents HTML (existing 5 classic games)
     if (view.gameId === 'okey') {
       opponentsHtml = others.map((p, idx) => {
         const pos = positions[idx] || 'pos-top';
@@ -479,7 +1528,7 @@
     }
 
     // 2) Center HTML
-    let centerHtml = `<div class="status-banner">${escapeHtml(view.lastActionText)}</div>`;
+    centerHtml = `<div class="status-banner">${escapeHtml(view.lastActionText)}</div>`;
 
     if (view.gameId === 'okey') {
       const canDraw = isMyTurn && view.phase === 'draw';
@@ -658,7 +1707,7 @@
     }
 
     // 3) Bottom Local Player Hand / Rack HTML
-    let playerHtml = '';
+    playerHtml = '';
     if (view.gameId === 'okey') {
       const rackSlots = uiState.okeyRackSlots || new Array(28).fill(null);
       const tileById = new Map((me.hand || []).map((t) => [t.id, t]));
@@ -859,6 +1908,7 @@
         </div>
         <div class="cards-hand-wrap"><div class="cards-hand">${cardsHtml || '<span style="color:#34d399;font-weight:700">Elindeki tüm çiftler bitti, güvendesin!</span>'}</div></div>`;
     }
+    } // end classic renderers
 
     // 4) Round / Match Over Overlay
     let overlayHtml = '';
@@ -908,6 +1958,7 @@
           </table>`;
       }
 
+      const canMatchRematch = ['pisti', 'poker', 'tavla', 'uno', 'monopoly'].includes(view.gameId);
       overlayHtml = `
         <div class="overlay-card ${winnerIstakaHtml ? 'overlay-card-wide' : ''}">
           <h2>${escapeHtml(info.title || 'El Bitti')}</h2>
@@ -918,8 +1969,8 @@
             ${isHost && view.phase === 'round_over'
               ? `<button class="btn-primary" data-action="next-round">▶ Yeni El Başlat</button>`
               : ''}
-            ${isHost && view.phase === 'match_over' && view.gameId === 'pisti'
-              ? `<button class="btn-primary" data-action="next-round">➕ Skoru Koruyarak Yeni El</button>`
+            ${isHost && view.phase === 'match_over' && canMatchRematch
+              ? `<button class="btn-primary" data-action="next-round">${view.gameId === 'pisti' ? '➕ Skoru Koruyarak Yeni El' : '🔄 Yeniden Başlat'}</button>`
               : ''}
             ${isHost
               ? `<button class="btn-gold" data-action="back-to-lobby">🎲 Lobiye Dön (Oyun Değiştir)</button>`
@@ -928,9 +1979,10 @@
         </div>`;
     }
 
-    const showScoreHud = view.gameId !== 'okey';
+    const showScoreHud = !['okey', 'okey101', 'satranc', 'tavla', 'monopoly'].includes(view.gameId);
+    const boardMode = ['satranc', 'tavla', 'monopoly'].includes(view.gameId);
     const scoreHudHtml = showScoreHud ? renderScoreboard(view) : '';
-    return { opponentsHtml, centerHtml, playerHtml, overlayHtml, showOverlay: !!overlayHtml, scoreHudHtml, showScoreHud };
+    return { opponentsHtml, centerHtml, playerHtml, overlayHtml, showOverlay: !!overlayHtml, scoreHudHtml, showScoreHud, boardMode };
   }
 
   root.KM = root.KM || {};
