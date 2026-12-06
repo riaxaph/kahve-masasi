@@ -402,12 +402,10 @@
         const rackStrip = isVert
           ? `<div class="opp-istaka-v" title="${escapeHtml(p.name)} ıstakası"></div>`
           : `<div class="opp-istaka-h" title="${escapeHtml(p.name)} ıstakası"></div>`;
-        const moveTag = getMoveTagForSeat(view, p, animateMove);
         return `
           <div class="seat-slot ${pos}" data-seat-idx="${p.seat}">
             ${rackStrip}
             ${renderSeatBadge(p, `<span class="pod-badge">${p.score}p</span><span>${p.tileCount} taş</span>`, isTurn)}
-            ${moveTag ? `<div class="seat-move-toast">${escapeHtml(moveTag)}</div>` : ''}
           </div>`;
       }).join('');
 
@@ -417,29 +415,23 @@
       const leftP = others[2];
       const canDrawLeft = isMyTurn && view.phase === 'draw' && !!leftP?.topDiscard;
       const canDropMine = isMyTurn && view.phase === 'discard';
-      const lm = animateMove ? view.lastMove : null;
-      const drawnFromSeat = lm?.type === 'draw_discard' ? lm.fromIndex : -1;
 
       opponentsHtml += `
-        <div class="corner-discard tl ${drawnFromSeat === topP?.seat ? 'draw-flash' : ''}" data-corner-seat="${topP?.seat ?? ''}" title="${escapeHtml(topP?.name || '')} attığı taş">
+        <div class="corner-discard tl" data-corner-seat="${topP?.seat ?? ''}" title="${escapeHtml(topP?.name || '')} attığı taş">
           ${topP?.topDiscard ? renderOkeyTileHtml(topP.topDiscard, view.okeySpec) : `<span class="corner-label">${escapeHtml(topP?.name || '')}</span>`}
-          ${drawnFromSeat === topP?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>
-        <div class="corner-discard tr ${drawnFromSeat === rightP?.seat ? 'draw-flash' : ''}" data-corner-seat="${rightP?.seat ?? ''}" title="${escapeHtml(rightP?.name || '')} attığı taş">
+        <div class="corner-discard tr" data-corner-seat="${rightP?.seat ?? ''}" title="${escapeHtml(rightP?.name || '')} attığı taş">
           ${rightP?.topDiscard ? renderOkeyTileHtml(rightP.topDiscard, view.okeySpec) : `<span class="corner-label">${escapeHtml(rightP?.name || '')}</span>`}
-          ${drawnFromSeat === rightP?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>
-        <div class="corner-discard bl ${canDrawLeft ? 'draw-ready' : ''} ${drawnFromSeat === leftP?.seat ? 'draw-flash' : ''}" data-corner-seat="${leftP?.seat ?? ''}"
+        <div class="corner-discard bl ${canDrawLeft ? 'draw-ready' : ''}" data-corner-seat="${leftP?.seat ?? ''}"
              ${canDrawLeft ? 'data-action="okey-draw-discard" title="Soldan taş al"' : ''}>
           ${leftP?.topDiscard ? renderOkeyTileHtml(leftP.topDiscard, view.okeySpec) : '<span class="corner-label">Sol Taş</span>'}
           ${canDrawLeft ? '<span class="corner-label" style="color:#86efac">AL</span>' : ''}
-          ${drawnFromSeat === leftP?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>
-        <div class="corner-discard br ${canDropMine ? 'drop-ready' : ''} ${drawnFromSeat === me?.seat ? 'draw-flash' : ''}" data-corner-seat="${me?.seat ?? ''}"
+        <div class="corner-discard br ${canDropMine ? 'drop-ready' : ''}" data-corner-seat="${me?.seat ?? ''}"
              ${canDropMine ? 'data-drop-discard="1" data-action="okey-discard-zone" title="Taşı buraya sürükle veya tıkla at"' : ''}>
           ${me.topDiscard ? renderOkeyTileHtml(me.topDiscard, view.okeySpec) : '<span class="corner-label">Atılan</span>'}
           ${canDropMine ? '<span class="corner-label" style="color:var(--gold)">BURAYA AT</span>' : ''}
-          ${drawnFromSeat === me?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>`;
     } else if (view.gameId === 'papaz') {
       opponentsHtml = others.map((p, idx) => {
@@ -447,7 +439,6 @@
         const isTarget = p.id === view.targetPlayerId && view.phase === 'playing';
         const isTurn = view.phase === 'playing' && p.id === view.turnPlayerId;
         const canDraw = isMyTurn && isTarget;
-        const moveTag = getMoveTagForSeat(view, p, animateMove);
         const backs = Array.from({ length: p.cardCount }, (_, cIdx) =>
           `<div class="mini-card-back ${canDraw ? 'selectable' : ''}" ${canDraw ? `data-papaz-draw="${cIdx}" title="Bu kartı çek"` : ''}></div>`
         ).join('');
@@ -460,14 +451,12 @@
               p.safe ? 'eliminated' : ''
             )}
             <div class="mini-fan">${backs}</div>
-            ${moveTag ? `<div class="seat-move-toast">${escapeHtml(moveTag)}</div>` : ''}
           </div>`;
       }).join('');
     } else {
       opponentsHtml = others.map((p, idx) => {
         const pos = positions[idx] || 'pos-top';
         const isTurn = activeGame && p.id === view.turnPlayerId;
-        const moveTag = getMoveTagForSeat(view, p, animateMove);
         let meta = `<span>${p.cardCount} kart</span>`;
         if (view.gameId === 'batak') meta = `<span class="pod-badge">${p.tricksWon}/${p.bid ?? '-'} el</span><span>${p.score}p</span>`;
         if (view.gameId === 'pisti') meta = `<span class="pod-badge">${p.liveTotal ?? p.score}p</span><span>${p.cardCount} el</span><span title="Toplanan kart">🂠 ${p.capturedCount}</span>`;
@@ -485,7 +474,6 @@
             ${renderSeatBadge(p, meta, isTurn)}
             <div class="mini-fan">${miniBacks}</div>
             ${pistiStrip}
-            ${moveTag ? `<div class="seat-move-toast">${escapeHtml(moveTag)}</div>` : ''}
           </div>`;
       }).join('');
     }
@@ -496,7 +484,6 @@
     if (view.gameId === 'okey') {
       const canDraw = isMyTurn && view.phase === 'draw';
       const canFinish = isMyTurn && view.phase === 'discard' && uiState.selectedOkeyTileId;
-      const deckDrawn = animateMove && view.lastMove?.type === 'draw_deck';
 
       centerHtml += `
         <div class="okey-center-board">
@@ -506,13 +493,12 @@
           </div>
 
           <div class="okey-pile-box">
-            <div class="okey-deck-wrap ${deckDrawn ? 'deck-draw-pulse' : ''}" data-okey-deck="1" ${canDraw ? 'data-action="okey-draw-deck" title="Ortadan taş çek"' : ''}>
+            <div class="okey-deck-wrap" data-okey-deck="1" ${canDraw ? 'data-action="okey-draw-deck" title="Ortadan taş çek"' : ''}>
               ${renderOkeyTileHtml({ id: 'deck', number: 0 }, view.okeySpec, {
                 faceDown: true,
                 extraClass: canDraw ? 'selected' : ''
               })}
               <span class="okey-deck-count">${view.deckCount}</span>
-              ${deckDrawn ? '<span class="draw-fly-chip">🀄 Çekildi</span>' : ''}
             </div>
             <small>${canDraw ? '👉 Çek' : 'Orta'}</small>
           </div>
@@ -690,8 +676,6 @@
           if (tile && animateDeal) {
             extra = 'anim-deal';
             style = `--deal-delay:${slotIdx * 20}ms`;
-          } else if (tile && animateMove && view.myDrawnTileId === tile.id) {
-            extra = 'anim-draw-in';
           }
           cells += `
             <div class="istaka-slot" data-rack-slot="${slotIdx}">

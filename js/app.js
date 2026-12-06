@@ -800,8 +800,7 @@
     felt.querySelectorAll('[data-seat-idx]').forEach((node) => {
       const s = Number(node.dataset.seatIdx);
       if (!Number.isNaN(s)) {
-        const rackEl = node.querySelector('.opp-istaka-h, .opp-istaka-v');
-        snap.seats.set(s, (rackEl || node).getBoundingClientRect());
+        snap.seats.set(s, getHandEdgeRectFromNode(node));
       }
     });
 
@@ -816,7 +815,23 @@
     return snap;
   }
 
-  function spawnFlyingGhost({ html, fromRect, toRect, hideTargetEl = null, duration = 350, delay = 0 }) {
+  function getHandEdgeRectFromNode(node, w = 48, h = 68) {
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    if (r.width === 0 && r.height === 0) return null;
+    if (node.classList.contains('pos-top') || node.classList.contains('pos-top-left') || node.classList.contains('pos-top-right')) {
+      return { left: r.left + r.width / 2 - w / 2, top: r.bottom + 8, width: w, height: h };
+    }
+    if (node.classList.contains('pos-left')) {
+      return { left: r.right + 10, top: r.top + r.height / 2 - h / 2, width: w, height: h };
+    }
+    if (node.classList.contains('pos-right')) {
+      return { left: r.left - w - 10, top: r.top + r.height / 2 - h / 2, width: w, height: h };
+    }
+    return { left: r.left + r.width / 2 - w / 2, top: r.top - h - 10, width: w, height: h };
+  }
+
+  function spawnFlyingGhost({ html, fromRect, toRect, itemWidth = null, itemHeight = null, hideTargetEl = null, fadeOut = false, duration = 340, delay = 0 }) {
     const layer = el['fx-flight-layer'];
     if (!layer || !fromRect || !toRect || !html) return;
     if (fromRect.width === 0 || toRect.width === 0) return;
@@ -826,25 +841,29 @@
     const ghost = wrap.firstElementChild;
     if (!ghost) return;
 
+    const w = itemWidth || fromRect.width;
+    const h = itemHeight || fromRect.height;
+    const startLeft = fromRect.left + fromRect.width / 2 - w / 2;
+    const startTop = fromRect.top + fromRect.height / 2 - h / 2;
+    const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
+    const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
+
     ghost.classList.add('fx-flying-item');
-    ghost.style.left = `${fromRect.left}px`;
-    ghost.style.top = `${fromRect.top}px`;
-    ghost.style.width = `${fromRect.width}px`;
-    ghost.style.height = `${fromRect.height}px`;
-    ghost.style.transform = 'translate3d(0, 0, 0) scale(1.06)';
-    ghost.style.transition = `transform ${duration}ms cubic-bezier(0.22, 0.9, 0.3, 1) ${delay}ms, opacity 140ms ease`;
+    ghost.style.left = `${startLeft}px`;
+    ghost.style.top = `${startTop}px`;
+    ghost.style.width = `${w}px`;
+    ghost.style.height = `${h}px`;
+    ghost.style.opacity = '1';
+    ghost.style.transform = 'translate3d(0, 0, 0)';
+    ghost.style.transition = `transform ${duration}ms cubic-bezier(0.22, 0.9, 0.3, 1) ${delay}ms, opacity 110ms ease ${delay + Math.max(0, duration - 100)}ms`;
 
     if (hideTargetEl) hideTargetEl.style.visibility = 'hidden';
     layer.appendChild(ghost);
 
-    const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
-    const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
-    const sx = toRect.width / Math.max(1, fromRect.width);
-    const sy = toRect.height / Math.max(1, fromRect.height);
-
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
-        ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+        ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+        if (fadeOut) ghost.style.opacity = '0';
       });
     });
 
@@ -887,13 +906,12 @@
     animateRackFLIP(pre.tiles);
   }
 
-  function getSeatAnchorRect(seatIdx) {
+  function getSeatAnchorRect(seatIdx, isTile = true) {
     const felt = document.getElementById('felt-table');
     if (!felt) return null;
     const node = felt.querySelector(`[data-seat-idx="${seatIdx}"]`);
     if (!node) return null;
-    const rack = node.querySelector('.opp-istaka-h, .opp-istaka-v');
-    return (rack || node).getBoundingClientRect();
+    return getHandEdgeRectFromNode(node, isTile ? 48 : 72, isTile ? 68 : 102);
   }
 
   function runMoveFlightAnimation(view, preSnap) {
@@ -906,8 +924,8 @@
     if (view.gameId === 'okey') {
       if (m.type === 'discard' || m.type === 'finish') {
         const fromRect = m.playerIndex === me.seat
-          ? (preSnap.tiles.get(m.tile?.id) || preSnap.seats.get(m.playerIndex))
-          : preSnap.seats.get(m.playerIndex);
+          ? (preSnap.tiles.get(m.tile?.id) || getSeatAnchorRect(m.playerIndex, true))
+          : (preSnap.seats.get(m.playerIndex) || getSeatAnchorRect(m.playerIndex, true));
         const destEl = m.type === 'discard'
           ? felt.querySelector(`[data-corner-seat="${m.playerIndex}"] .okey-tile`)
           : felt.querySelector('[data-drop-finish="1"]');
@@ -916,8 +934,10 @@
           html: UI.renderOkeyTileHtml(m.tile, view.okeySpec),
           fromRect,
           toRect,
+          itemWidth: 48,
+          itemHeight: 68,
           hideTargetEl: m.type === 'discard' ? destEl : null,
-          duration: 360
+          duration: 340
         });
       } else if (m.type === 'draw_deck') {
         const fromRect = preSnap.okeyDeck || felt.querySelector('[data-okey-deck]')?.getBoundingClientRect();
@@ -928,15 +948,20 @@
             html: drawnTile ? UI.renderOkeyTileHtml(drawnTile, view.okeySpec) : UI.renderOkeyTileHtml(null, view.okeySpec, { faceDown: true }),
             fromRect,
             toRect: destEl?.getBoundingClientRect(),
+            itemWidth: 52,
+            itemHeight: 74,
             hideTargetEl: destEl,
-            duration: 360
+            duration: 340
           });
         } else {
           spawnFlyingGhost({
             html: UI.renderOkeyTileHtml(null, view.okeySpec, { faceDown: true }),
             fromRect,
-            toRect: getSeatAnchorRect(m.playerIndex),
-            duration: 360
+            toRect: getSeatAnchorRect(m.playerIndex, true),
+            itemWidth: 48,
+            itemHeight: 68,
+            fadeOut: true,
+            duration: 340
           });
         }
       } else if (m.type === 'draw_discard') {
@@ -947,15 +972,20 @@
             html: UI.renderOkeyTileHtml(m.tile, view.okeySpec),
             fromRect,
             toRect: destEl?.getBoundingClientRect(),
+            itemWidth: 52,
+            itemHeight: 74,
             hideTargetEl: destEl,
-            duration: 360
+            duration: 340
           });
         } else {
           spawnFlyingGhost({
             html: UI.renderOkeyTileHtml(m.tile, view.okeySpec),
             fromRect,
-            toRect: getSeatAnchorRect(m.playerIndex),
-            duration: 360
+            toRect: getSeatAnchorRect(m.playerIndex, true),
+            itemWidth: 48,
+            itemHeight: 68,
+            fadeOut: true,
+            duration: 340
           });
         }
       }
@@ -964,16 +994,18 @@
 
     if (view.gameId === 'pisti') {
       const fromRect = m.playerIndex === me.seat
-        ? (preSnap.cards.get(m.card?.id) || preSnap.seats.get(m.playerIndex))
-        : preSnap.seats.get(m.playerIndex);
+        ? (preSnap.cards.get(m.card?.id) || getSeatAnchorRect(m.playerIndex, false))
+        : getSeatAnchorRect(m.playerIndex, false);
       if (m.type === 'play') {
         const destEl = felt.querySelector('[data-pisti-pile] .pisti-top-card');
         spawnFlyingGhost({
           html: UI.renderCardHtml(m.card),
           fromRect,
           toRect: destEl?.getBoundingClientRect(),
+          itemWidth: 72,
+          itemHeight: 102,
           hideTargetEl: destEl,
-          duration: 340
+          duration: 320
         });
       } else if (m.type === 'capture' || m.type === 'pisti') {
         const midRect = preSnap.pistiPile || felt.querySelector('[data-pisti-pile]')?.getBoundingClientRect();
@@ -981,13 +1013,18 @@
           html: UI.renderCardHtml(m.card),
           fromRect,
           toRect: midRect,
-          duration: 210
+          itemWidth: 72,
+          itemHeight: 102,
+          duration: 200
         });
         spawnFlyingGhost({
           html: UI.renderCardHtml(null, { faceDown: true }),
           fromRect: midRect,
-          toRect: getSeatAnchorRect(m.playerIndex),
-          duration: 320,
+          toRect: getSeatAnchorRect(m.playerIndex, false),
+          itemWidth: 72,
+          itemHeight: 102,
+          fadeOut: true,
+          duration: 300,
           delay: 180
         });
       }
@@ -996,13 +1033,15 @@
 
     if (view.gameId === 'batak' && m.type === 'play') {
       const fromRect = m.playerIndex === me.seat
-        ? (preSnap.cards.get(m.card?.id) || preSnap.seats.get(m.playerIndex))
-        : preSnap.seats.get(m.playerIndex);
+        ? (preSnap.cards.get(m.card?.id) || getSeatAnchorRect(m.playerIndex, false))
+        : getSeatAnchorRect(m.playerIndex, false);
       const destEl = felt.querySelector(`[data-trick-seat="${m.playerIndex}"] .card-visual`);
       spawnFlyingGhost({
         html: UI.renderCardHtml(m.card),
         fromRect,
         toRect: destEl?.getBoundingClientRect(),
+        itemWidth: 72,
+        itemHeight: 102,
         hideTargetEl: destEl,
         duration: 320
       });
@@ -1010,12 +1049,14 @@
     }
 
     if (view.gameId === 'blof' && m.type === 'play') {
-      const fromRect = preSnap.seats.get(m.playerIndex);
+      const fromRect = getSeatAnchorRect(m.playerIndex, false);
       const destEl = felt.querySelector('[data-blof-pile] .card-visual');
       spawnFlyingGhost({
         html: UI.renderCardHtml(null, { faceDown: true }),
         fromRect,
         toRect: destEl?.getBoundingClientRect(),
+        itemWidth: 72,
+        itemHeight: 102,
         hideTargetEl: destEl,
         duration: 320
       });
@@ -1023,16 +1064,20 @@
     }
 
     if (view.gameId === 'papaz' && (m.type === 'draw' || m.type === 'pair')) {
-      const fromRect = preSnap.seats.get(m.fromIndex);
+      const fromRect = getSeatAnchorRect(m.fromIndex, false);
       const destEl = m.playerIndex === me.seat && view.myDrawnCardId
         ? felt.querySelector(`.cards-hand [data-card-id="${view.myDrawnCardId}"]`)
-        : felt.querySelector(`[data-seat-idx="${m.playerIndex}"]`);
+        : null;
+      const toRect = destEl ? destEl.getBoundingClientRect() : getSeatAnchorRect(m.playerIndex, false);
       spawnFlyingGhost({
         html: UI.renderCardHtml(null, { faceDown: true }),
         fromRect,
-        toRect: destEl?.getBoundingClientRect(),
-        hideTargetEl: (m.playerIndex === me.seat && view.myDrawnCardId) ? destEl : null,
-        duration: 340
+        toRect,
+        itemWidth: 72,
+        itemHeight: 102,
+        hideTargetEl: destEl,
+        fadeOut: !destEl,
+        duration: 320
       });
     }
   }
@@ -1040,21 +1085,25 @@
   function runDealFlightAnimation(view) {
     const felt = document.getElementById('felt-table');
     if (!felt) return;
+    const isOkey = view.gameId === 'okey';
     const centerEl = felt.querySelector('[data-okey-deck], [data-card-deck] .card-visual, #table-center');
     const fromRect = centerEl?.getBoundingClientRect();
     if (!fromRect) return;
 
-    const itemHtml = view.gameId === 'okey'
+    const itemHtml = isOkey
       ? UI.renderOkeyTileHtml(null, view.okeySpec, { faceDown: true })
       : UI.renderCardHtml(null, { faceDown: true });
 
     view.players.forEach((p, i) => {
-      const toRect = getSeatAnchorRect(p.seat);
+      const toRect = getSeatAnchorRect(p.seat, isOkey);
       if (!toRect) return;
       spawnFlyingGhost({
         html: itemHtml,
         fromRect,
         toRect,
+        itemWidth: isOkey ? 48 : 72,
+        itemHeight: isOkey ? 68 : 102,
+        fadeOut: true,
         duration: 300,
         delay: i * 70
       });
