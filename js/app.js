@@ -577,10 +577,17 @@
     const hand = me?.hand || [];
     const handIds = new Set(hand.map((t) => t.id));
 
-    if (state.ui.okeyLastRound !== view.round) {
+    const isFreshDeal = state.ui.okeyLastRound !== view.round;
+    if (isFreshDeal) {
       state.ui.okeyLastRound = view.round;
       state.ui.okeyRackSlots = new Array(28).fill(null);
       state.ui.selectedOkeyTileId = null;
+      // Place initial tiles flush with zero gaps (split neatly across top and bottom shelf)
+      hand.forEach((tile, i) => {
+        const targetIdx = i < 8 ? i : 14 + (i - 8);
+        if (targetIdx < 28) state.ui.okeyRackSlots[targetIdx] = tile.id;
+      });
+      return;
     }
 
     const slots = state.ui.okeyRackSlots;
@@ -619,7 +626,6 @@
         for (const t of grp) {
           if (cursor < 28) newSlots[cursor++] = t.id;
         }
-        if (cursor < 28 && cursor !== 14) cursor++;
       }
       const rest = [...org.okeys, ...org.leftovers];
       let rCursor = cursor <= 14 ? 14 : cursor;
@@ -632,21 +638,35 @@
         }
       }
     } else {
-      // Group by number (per diz)
-      const sorted = me.hand.slice().sort((a, b) => {
-        if (a.isFake !== b.isFake) return a.isFake ? 1 : -1;
-        if (a.number !== b.number) return a.number - b.number;
-        return a.color.localeCompare(b.color);
-      });
-      let cursor = 0;
-      let prevNum = null;
-      for (const t of sorted) {
-        if (prevNum !== null && t.number !== prevNum && cursor % 14 !== 0) {
-          cursor++;
+      // Çift / Per Diz: pairs and same-number sets flush on top, singletons flush on bottom (no gaps!)
+      const byKey = new Map();
+      for (const t of me.hand) {
+        const k = t.isFake ? 'fake' : `${t.color}:${t.number}`;
+        if (!byKey.has(k)) byKey.set(k, []);
+        byKey.get(k).push(t);
+      }
+      const pairs = [];
+      const singles = [];
+      for (const arr of byKey.values()) {
+        while (arr.length >= 2) {
+          pairs.push(arr.shift(), arr.shift());
         }
-        if (cursor >= 28) cursor = newSlots.findIndex((x) => x === null);
-        if (cursor !== -1) newSlots[cursor++] = t.id;
-        prevNum = t.number;
+        if (arr.length === 1) singles.push(arr[0]);
+      }
+      singles.sort((a, b) => (a.number - b.number) || a.color.localeCompare(b.color));
+
+      let topCursor = 0;
+      for (const t of pairs) {
+        if (topCursor < 14) newSlots[topCursor++] = t.id;
+        else singles.unshift(t);
+      }
+      let botCursor = 14;
+      for (const t of singles) {
+        if (botCursor < 28) newSlots[botCursor++] = t.id;
+        else {
+          const fallback = newSlots.findIndex((x) => x === null);
+          if (fallback !== -1) newSlots[fallback] = t.id;
+        }
       }
     }
     state.ui.okeyRackSlots = newSlots;
