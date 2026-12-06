@@ -20,7 +20,8 @@
         hand: [],
         captured: [],
         pistiCount: 0,
-        valePistiCount: 0
+        valePistiCount: 0,
+        pistiCards: []
       })),
       round: 0,
       dealerIndex: 0,
@@ -28,6 +29,9 @@
       phase: 'playing', // 'playing' | 'round_over' | 'match_over'
       deck: [],
       tablePile: [],
+      floorHiddenCount: 0,
+      dealSeq: 0,
+      playSeq: 0,
       lastCapturerIndex: null,
       lastEvent: null,
       lastActionText: '',
@@ -38,6 +42,7 @@
   }
 
   function dealFourEach(state) {
+    state.dealSeq += 1;
     for (const p of state.players) {
       p.hand = state.deck.splice(0, 4);
     }
@@ -47,6 +52,8 @@
     state.round += 1;
     state.deck = Cards.shuffle(Cards.createDeck(1));
     state.tablePile = state.deck.splice(0, 4);
+    state.floorHiddenCount = 3;
+    state.playSeq += 1;
     state.lastCapturerIndex = null;
     state.lastEvent = null;
     state.winnerInfo = null;
@@ -56,6 +63,7 @@
       p.captured = [];
       p.pistiCount = 0;
       p.valePistiCount = 0;
+      p.pistiCards = [];
     }
     dealFourEach(state);
     state.turnIndex = (state.dealerIndex + 1) % state.players.length;
@@ -159,7 +167,9 @@
     if (pIdx === -1) return { ok: false, error: 'Oyuncu bulunamadı.' };
 
     if (action.type === 'NEXT_ROUND') {
-      if (state.phase !== 'round_over') return { ok: false, error: 'El henüz bitmedi.' };
+      if (state.phase !== 'round_over' && state.phase !== 'match_over') {
+        return { ok: false, error: 'El henüz bitmedi.' };
+      }
       state.dealerIndex = (state.dealerIndex + 1) % state.players.length;
       startRound(state);
       return { ok: true, event: 'new_round' };
@@ -175,6 +185,7 @@
     const [played] = player.hand.splice(cIdx, 1);
     const topCard = state.tablePile.length > 0 ? state.tablePile[state.tablePile.length - 1] : null;
     let event = 'card';
+    state.playSeq += 1;
 
     const matchesRank = topCard && played.rank === topCard.rank;
     const isJackCapture = topCard && played.rank === 'J';
@@ -184,20 +195,23 @@
       const capturedCount = state.tablePile.length + 1;
       player.captured.push(...state.tablePile, played);
       state.tablePile = [];
+      state.floorHiddenCount = 0;
       state.lastCapturerIndex = pIdx;
 
       if (wasSingle && played.rank === 'J' && topCard.rank === 'J') {
         player.valePistiCount += 1;
+        player.pistiCards.push({ card: played, isVale: true });
         event = 'pisti';
         state.lastActionText = `🔥 ${player.name} VALE PİŞTİ YAPTI! (+20 puan)`;
       } else if (wasSingle && matchesRank) {
         player.pistiCount += 1;
+        player.pistiCards.push({ card: played, isVale: false });
         event = 'pisti';
         state.lastActionText = `⚡ ${player.name} PİŞTİ YAPTI! (${Cards.formatCardText(played)}, +10 puan)`;
       } else {
         state.lastActionText = `${player.name}, ${Cards.formatCardText(played)} ile yerdeki ${capturedCount} kartı topladı.`;
       }
-      state.lastEvent = { type: event, playerName: player.name, card: played };
+      state.lastEvent = { type: event, playerName: player.name, card: played, capturedCount };
     } else {
       state.tablePile.push(played);
       state.lastActionText = `${player.name} yere ${Cards.formatCardText(played)} attı.`;
@@ -256,6 +270,15 @@
 
   function getView(state, viewerId) {
     const topCard = state.tablePile.length > 0 ? state.tablePile[state.tablePile.length - 1] : null;
+    const startIdx = Math.max(0, state.tablePile.length - 4);
+    const visiblePile = [];
+    for (let i = startIdx; i < state.tablePile.length; i++) {
+      if (i < state.floorHiddenCount) {
+        visiblePile.push({ faceDown: true });
+      } else {
+        visiblePile.push({ faceDown: false, card: state.tablePile[i] });
+      }
+    }
     return {
       gameId: 'pisti',
       options: state.options,
@@ -265,7 +288,10 @@
       turnPlayerId: state.players[state.turnIndex]?.id,
       deckCount: state.deck.length,
       pileCount: state.tablePile.length,
+      visiblePile,
       topCard,
+      dealSeq: state.dealSeq,
+      playSeq: state.playSeq,
       lastEvent: state.lastEvent,
       lastActionText: state.lastActionText,
       winnerInfo: state.winnerInfo,
@@ -279,6 +305,7 @@
         cardCount: p.hand.length,
         capturedCount: p.captured.length,
         pistiCount: p.pistiCount + p.valePistiCount,
+        pistiCards: p.pistiCards,
         hand: p.id === viewerId ? p.hand : undefined
       }))
     };

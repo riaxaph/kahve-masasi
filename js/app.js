@@ -63,7 +63,11 @@
       okeyRackSlots: new Array(28).fill(null),
       okeyLastRound: 0,
       selectedBlofIds: [],
-      blofRank: 'A'
+      blofRank: 'A',
+      lastPistiDealSeq: 0,
+      lastPistiPlaySeq: 0,
+      animatePistiDeal: false,
+      animatePistiThrow: false
     },
 
     botTimer: null,
@@ -86,7 +90,7 @@
       'lobby-title', 'lobby-room-code', 'lobby-game-picker', 'lobby-game-options',
       'seat-count', 'seat-max', 'host-seat-controls', 'btn-add-bot', 'btn-fill-bots',
       'lobby-seats-grid', 'lobby-hint', 'btn-start-game', 'lobby-chat-mount',
-      'game-layout', 'game-sidebar', 'btn-toggle-drawer',
+      'game-layout', 'game-sidebar', 'btn-toggle-drawer', 'table-score-hud',
       'table-opponents', 'table-center', 'table-player-area', 'table-overlay',
       'game-score-panel', 'game-chat-mount', 'rules-modal', 'rules-modal-title',
       'rules-modal-body', 'btn-close-rules', 'brand-home'
@@ -313,6 +317,10 @@
     state.ui.okeyRackSlots = new Array(28).fill(null);
     state.ui.okeyLastRound = 0;
     state.ui.selectedBlofIds = [];
+    state.ui.lastPistiDealSeq = 0;
+    state.ui.lastPistiPlaySeq = 0;
+    state.ui.animatePistiDeal = false;
+    state.ui.animatePistiThrow = false;
 
     if (!silent) {
       setNetStatus('', 'Hazır');
@@ -744,6 +752,15 @@
       state.lastTurnPlayerId = view.turnPlayerId;
 
       if (view.gameId === 'okey') syncOkeyRack(view);
+      if (view.gameId === 'pisti') {
+        state.ui.animatePistiDeal = view.dealSeq !== state.ui.lastPistiDealSeq;
+        state.ui.animatePistiThrow = view.playSeq !== state.ui.lastPistiPlaySeq;
+        state.ui.lastPistiDealSeq = view.dealSeq;
+        state.ui.lastPistiPlaySeq = view.playSeq;
+      } else {
+        state.ui.animatePistiDeal = false;
+        state.ui.animatePistiThrow = false;
+      }
       if (view.gameId === 'blof') {
         const myIds = new Set((view.players.find((p) => p.id === state.selfId)?.hand || []).map((c) => c.id));
         state.ui.selectedBlofIds = state.ui.selectedBlofIds.filter((id) => myIds.has(id));
@@ -751,6 +768,8 @@
 
       switchView('game');
       renderActiveGame();
+      state.ui.animatePistiDeal = false;
+      state.ui.animatePistiThrow = false;
     } else {
       state.lastTurnPlayerId = null;
       switchView('lobby');
@@ -839,6 +858,8 @@
     el['table-player-area'].innerHTML = parts.playerHtml;
     el['table-overlay'].innerHTML = parts.overlayHtml;
     el['table-overlay'].hidden = !parts.showOverlay;
+    el['table-score-hud'].innerHTML = parts.scoreHudHtml || '';
+    el['table-score-hud'].hidden = !parts.showScoreHud;
     el['game-score-panel'].innerHTML = UI.renderScoreboard(view);
     renderChatPanels();
   }

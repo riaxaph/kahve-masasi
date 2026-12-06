@@ -107,8 +107,9 @@
   }
 
   function renderCardHtml(card, opts = {}) {
+    const styleAttr = opts.style ? `style="${escapeHtml(opts.style)}"` : '';
     if (!card || opts.faceDown) {
-      return `<div class="card-visual back ${opts.extraClass || ''}" ${opts.dataAttr || ''}></div>`;
+      return `<div class="card-visual back ${opts.extraClass || ''}" ${styleAttr} ${opts.dataAttr || ''}></div>`;
     }
     const colorCls = card.red ? 'red' : 'black';
     const sym = Cards.SUIT_SYMBOLS[card.suit];
@@ -124,7 +125,7 @@
 
     const tagHtml = opts.specialTag ? `<span class="card-tag">${escapeHtml(opts.specialTag)}</span>` : '';
     return `
-      <div class="${cls}" data-card-id="${escapeHtml(card.id)}" ${opts.dataAttr || ''} title="${opts.title ? escapeHtml(opts.title) : ''}">
+      <div class="${cls}" ${styleAttr} data-card-id="${escapeHtml(card.id)}" ${opts.dataAttr || ''} title="${opts.title ? escapeHtml(opts.title) : ''}">
         <div class="card-corner"><span>${escapeHtml(card.rank)}</span><span>${sym}</span></div>
         <div class="card-pip-center">${sym}</div>
         <div class="card-corner bottom"><span>${escapeHtml(card.rank)}</span><span>${sym}</span></div>
@@ -419,14 +420,21 @@
         const isTurn = activeGame && p.id === view.turnPlayerId;
         let meta = `<span>${p.cardCount} kart</span>`;
         if (view.gameId === 'batak') meta = `<span class="pod-badge">${p.tricksWon}/${p.bid ?? '-'} el</span><span>${p.score}p</span>`;
-        if (view.gameId === 'pisti') meta = `<span class="pod-badge">${p.score}p</span><span>${p.cardCount} kart</span>`;
+        if (view.gameId === 'pisti') meta = `<span class="pod-badge">${p.score}p</span><span>${p.cardCount} el</span><span title="Toplanan kart">🂠 ${p.capturedCount}</span>`;
         if (view.gameId === 'blof') meta = p.passed ? `<span class="pod-badge">PAS</span><span>${p.cardCount} kart</span>` : `<span>${p.cardCount} kart</span>`;
         const miniCount = Math.min(p.cardCount, 7);
         const miniBacks = Array.from({ length: miniCount }, () => '<div class="mini-card-back"></div>').join('');
+        let pistiStrip = '';
+        if (view.gameId === 'pisti' && p.pistiCards && p.pistiCards.length > 0) {
+          pistiStrip = `<div class="opp-pisti-strip">
+            ${p.pistiCards.map((pc) => `<span class="opp-pisti-pill ${pc.card.red ? 'red' : ''}" title="${pc.isVale ? 'Vale Pişti (+20)' : 'Pişti (+10)'}">${escapeHtml(pc.card.rank)}${Cards.SUIT_SYMBOLS[pc.card.suit]} <small>${pc.isVale ? '+20' : '+10'}</small></span>`).join('')}
+          </div>`;
+        }
         return `
           <div class="seat-slot ${pos}" style="flex-direction:column;">
             ${renderSeatBadge(p, meta, isTurn)}
             <div class="mini-fan">${miniBacks}</div>
+            ${pistiStrip}
           </div>`;
       }).join('');
     }
@@ -467,8 +475,29 @@
         </div>`;
     } else if (view.gameId === 'pisti') {
       const eventBadge = view.lastEvent?.type === 'pisti'
-        ? `<div class="pod-badge" style="font-size:0.9rem;padding:5px 12px;">🔥 PİŞTİ!</div>`
-        : '';
+        ? `<div class="pod-badge pisti-burst">🔥 PİŞTİ!</div>`
+        : (view.lastEvent?.capturedCount
+          ? `<div class="pod-badge pisti-burst">✨ ${escapeHtml(view.lastEvent.playerName)} +${view.lastEvent.capturedCount} kart topladı</div>`
+          : '');
+      const stack = view.visiblePile && view.visiblePile.length > 0
+        ? view.visiblePile
+        : (view.topCard ? [{ faceDown: false, card: view.topCard }] : []);
+      const stackWidth = Math.max(76, 72 + (stack.length - 1) * 18);
+      const stackHtml = stack.length > 0
+        ? `<div class="pisti-pile-stack" style="width:${stackWidth}px;">
+            ${stack.map((item, idx) => {
+              const isTop = idx === stack.length - 1;
+              const throwCls = isTop && uiState.animatePistiThrow ? 'anim-throw' : '';
+              return renderCardHtml(item.faceDown ? null : item.card, {
+                faceDown: item.faceDown,
+                specialTag: !item.faceDown ? getSpecialTag('pisti', item.card) : '',
+                extraClass: throwCls,
+                style: `left:${idx * 18}px;top:${idx}px;z-index:${idx + 1};`
+              });
+            }).join('')}
+          </div>`
+        : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Boş</small></div>';
+
       centerHtml += `
         ${eventBadge}
         <div class="center-row">
@@ -477,8 +506,8 @@
             ${view.deckCount > 0 ? renderCardHtml(null, { faceDown: true }) : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Bitti</small></div>'}
           </div>
           <div class="okey-pile-box">
-            <span>Yer (${view.pileCount} Kart${view.pileCount > 1 ? ` · ${view.pileCount - 1} kapalı` : ''})</span>
-            ${view.topCard ? renderCardHtml(view.topCard, { specialTag: getSpecialTag('pisti', view.topCard) }) : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Boş</small></div>'}
+            <span>Yer (${view.pileCount} Kart)</span>
+            ${stackHtml}
           </div>
         </div>`;
     } else if (view.gameId === 'batak') {
@@ -639,24 +668,59 @@
           ${renderRow(14)}
         </div>`;
     } else if (view.gameId === 'pisti') {
-      const cardsHtml = (me.hand || []).map((c) =>
+      const cardsHtml = (me.hand || []).map((c, idx) =>
         renderCardHtml(c, {
           hand: true,
           disabled: !isMyTurn || view.phase !== 'playing',
           specialTag: getSpecialTag('pisti', c),
+          extraClass: uiState.animatePistiDeal ? 'anim-deal' : '',
+          style: uiState.animatePistiDeal ? `--deal-delay:${idx * 65}ms` : '',
           dataAttr: `data-play-card="${escapeHtml(c.id)}"`
         })
       ).join('');
 
+      const closedLayers = Math.min(3, me.capturedCount);
+      const closedStackHtml = me.capturedCount > 0
+        ? `<div class="captured-closed-stack">
+            ${Array.from({ length: closedLayers }, (_, idx) =>
+              `<div class="card-visual back mini" style="left:${idx * 4}px;top:${idx * 2}px;z-index:${idx + 1};"></div>`
+            ).join('')}
+            <span class="captured-count-badge">${me.capturedCount}</span>
+          </div>`
+        : `<div class="captured-closed-empty">0</div>`;
+
+      const openPistisHtml = (me.pistiCards && me.pistiCards.length > 0)
+        ? `<div class="pisti-open-list">
+            ${me.pistiCards.map((pc) => renderCardHtml(pc.card, {
+              extraClass: 'mini-pisti',
+              specialTag: pc.isVale ? '+20' : '+10'
+            })).join('')}
+          </div>`
+        : `<div class="captured-closed-empty" style="width:52px;">Yok</div>`;
+
       playerHtml = `
         <div class="player-controls-bar">
           <div class="controls-left">
-            <span class="pod-badge">Toplanan: ${me.capturedCount} kart · Pişti: ${me.pistiCount}</span>
+            <span class="pod-badge">Toplanan: ${me.capturedCount} · Pişti: ${me.pistiCount}</span>
           </div>
           ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span><span>${isMyTurn ? 'Sıra Sende' : 'Bekliyor'}</span>`, isMyTurn && activeGame)}
           <div class="controls-right"></div>
         </div>
-        <div class="cards-hand-wrap"><div class="cards-hand">${cardsHtml}</div></div>`;
+        <div class="cards-hand-wrap">
+          <div class="pisti-hand-layout">
+            <div class="cards-hand">${cardsHtml}</div>
+            <div class="pisti-side-tray">
+              <div class="pisti-tray-block">
+                ${closedStackHtml}
+                <small>Toplanan</small>
+              </div>
+              <div class="pisti-tray-block">
+                ${openPistisHtml}
+                <small>Piştiler (${me.pistiCount})</small>
+              </div>
+            </div>
+          </div>
+        </div>`;
     } else if (view.gameId === 'batak') {
       const legalSet = new Set(view.legalCardIds || []);
       const canPlay = isMyTurn && view.phase === 'playing';
@@ -760,6 +824,9 @@
             ${isHost && view.phase === 'round_over'
               ? `<button class="btn-primary" data-action="next-round">▶ Yeni El Başlat</button>`
               : ''}
+            ${isHost && view.phase === 'match_over' && view.gameId === 'pisti'
+              ? `<button class="btn-primary" data-action="next-round">➕ Skoru Koruyarak Yeni El</button>`
+              : ''}
             ${isHost
               ? `<button class="btn-gold" data-action="back-to-lobby">🎲 Lobiye Dön (Oyun Değiştir)</button>`
               : `<span class="hint-text">Masa sahibinin devam etmesi bekleniyor...</span>`}
@@ -767,7 +834,9 @@
         </div>`;
     }
 
-    return { opponentsHtml, centerHtml, playerHtml, overlayHtml, showOverlay: !!overlayHtml };
+    const showScoreHud = view.gameId !== 'okey';
+    const scoreHudHtml = showScoreHud ? renderScoreboard(view) : '';
+    return { opponentsHtml, centerHtml, playerHtml, overlayHtml, showOverlay: !!overlayHtml, scoreHudHtml, showScoreHud };
   }
 
   root.KM = root.KM || {};
