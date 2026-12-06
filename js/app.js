@@ -638,25 +638,28 @@
         }
       }
     } else {
-      // Çift / Per Diz: pairs and same-number sets flush on top, singletons flush on bottom (no gaps!)
-      const byKey = new Map();
+      // Çift / Per Diz: same-number sets and pairs flush on top, singletons flush on bottom (zero gaps)
+      const byNum = new Map();
       for (const t of me.hand) {
-        const k = t.isFake ? 'fake' : `${t.color}:${t.number}`;
-        if (!byKey.has(k)) byKey.set(k, []);
-        byKey.get(k).push(t);
+        const k = t.isFake ? 'fake' : String(t.number);
+        if (!byNum.has(k)) byNum.set(k, []);
+        byNum.get(k).push(t);
       }
-      const pairs = [];
+      const sets = [];
       const singles = [];
-      for (const arr of byKey.values()) {
-        while (arr.length >= 2) {
-          pairs.push(arr.shift(), arr.shift());
-        }
-        if (arr.length === 1) singles.push(arr[0]);
+      const sortedKeys = Array.from(byNum.keys()).sort((a, b) => {
+        if (a === 'fake') return 1;
+        if (b === 'fake') return -1;
+        return Number(a) - Number(b);
+      });
+      for (const k of sortedKeys) {
+        const arr = byNum.get(k).sort((a, b) => a.color.localeCompare(b.color));
+        if (arr.length >= 2) sets.push(...arr);
+        else singles.push(...arr);
       }
-      singles.sort((a, b) => (a.number - b.number) || a.color.localeCompare(b.color));
 
       let topCursor = 0;
-      for (const t of pairs) {
+      for (const t of sets) {
         if (topCursor < 14) newSlots[topCursor++] = t.id;
         else singles.unshift(t);
       }

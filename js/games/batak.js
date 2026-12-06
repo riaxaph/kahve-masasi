@@ -32,6 +32,7 @@
       currentTrick: [],
       trickWinnerIndex: null,
       lastTrick: null,
+      redealCount: 0,
       lastActionText: '',
       winnerInfo: null
     };
@@ -41,6 +42,7 @@
 
   function startRound(state) {
     state.round += 1;
+    state.redealCount = 0;
     dealRound(state, false);
   }
 
@@ -213,6 +215,16 @@
     }
 
     if (passedCount === 4) {
+      if (state.redealCount >= 1) {
+        state.highestBid = 5;
+        state.highestBidderIndex = state.dealerIndex;
+        state.players[state.dealerIndex].bid = 5;
+        state.phase = 'choose_trump';
+        state.turnIndex = state.dealerIndex;
+        state.lastActionText = `Herkes 2 kez pas geçti, ihale 5 ile ${state.players[state.dealerIndex].name} oyuncusuna kaldı! Koz seçiliyor...`;
+        return;
+      }
+      state.redealCount += 1;
       dealRound(state, true);
       return;
     }
@@ -342,18 +354,22 @@
 
   function estimateHandStrength(hand, suit) {
     let tricks = 0;
+    let trumpCount = 0;
     for (const c of hand) {
       if (c.suit === suit) {
+        trumpCount += 1;
         if (c.rank === 'A') tricks += 1;
-        else if (c.rank === 'K') tricks += 0.85;
-        else if (c.rank === 'Q') tricks += 0.65;
-        else if (c.rank === 'J') tricks += 0.45;
-        else tricks += 0.25;
+        else if (c.rank === 'K') tricks += 0.9;
+        else if (c.rank === 'Q') tricks += 0.7;
+        else if (c.rank === 'J') tricks += 0.5;
+        else tricks += 0.3;
       } else {
-        if (c.rank === 'A') tricks += 0.9;
-        else if (c.rank === 'K') tricks += 0.55;
+        if (c.rank === 'A') tricks += 0.95;
+        else if (c.rank === 'K') tricks += 0.6;
+        else if (c.rank === 'Q') tricks += 0.25;
       }
     }
+    if (trumpCount >= 4) tricks += (trumpCount - 3) * 0.75;
     return tricks;
   }
 
@@ -373,7 +389,7 @@
       for (const s of Cards.SUITS) {
         bestEst = Math.max(bestEst, estimateHandStrength(bot.hand, s));
       }
-      const targetBid = Math.floor(bestEst);
+      const targetBid = Math.round(bestEst);
       const minNeeded = Math.max(5, state.highestBid + 1);
       if (targetBid >= minNeeded && minNeeded <= 9) {
         return handleAction(state, botId, { type: 'BID', bid: minNeeded });
