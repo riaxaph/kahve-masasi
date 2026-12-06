@@ -89,7 +89,7 @@
     [
       'view-home', 'view-lobby', 'view-game', 'room-pill-wrap', 'topbar-room-code',
       'btn-copy-link', 'btn-lobby-copy', 'net-status-badge', 'net-status-text',
-      'btn-rules', 'btn-sound', 'btn-leave-room', 'toast-container',
+      'btn-rules', 'btn-sound', 'btn-leave-room', 'toast-container', 'fx-flight-layer',
       'input-nickname', 'select-initial-game', 'select-transport', 'btn-create-room',
       'input-room-code', 'select-join-transport', 'btn-join-room', 'games-showcase',
       'lobby-title', 'lobby-room-code', 'lobby-game-picker', 'lobby-game-options',
@@ -620,7 +620,7 @@
           hostSyncAll();
           scheduleHostAutomation();
         }
-      }, 720);
+      }, 860);
     }
   }
 
@@ -767,7 +767,298 @@
     }
     state.ui.okeyRackSlots = newSlots;
     Sound.tile();
+    renderActiveGameWithFLIP();
+  }
+
+  function captureDomSnapshot() {
+    const snap = {
+      okeyDeck: null,
+      cardDeck: null,
+      pistiPile: null,
+      corners: new Map(),
+      seats: new Map(),
+      tiles: new Map(),
+      cards: new Map()
+    };
+    const felt = document.getElementById('felt-table');
+    if (!felt || el['view-game']?.hidden) return snap;
+
+    const deckOkey = felt.querySelector('[data-okey-deck]');
+    if (deckOkey) snap.okeyDeck = deckOkey.getBoundingClientRect();
+
+    const deckCard = felt.querySelector('[data-card-deck] .card-visual');
+    if (deckCard) snap.cardDeck = deckCard.getBoundingClientRect();
+
+    const pistiPile = felt.querySelector('[data-pisti-pile]');
+    if (pistiPile) snap.pistiPile = pistiPile.getBoundingClientRect();
+
+    felt.querySelectorAll('[data-corner-seat]').forEach((node) => {
+      const s = Number(node.dataset.cornerSeat);
+      if (!Number.isNaN(s)) snap.corners.set(s, node.getBoundingClientRect());
+    });
+
+    felt.querySelectorAll('[data-seat-idx]').forEach((node) => {
+      const s = Number(node.dataset.seatIdx);
+      if (!Number.isNaN(s)) {
+        const rackEl = node.querySelector('.opp-istaka-h, .opp-istaka-v');
+        snap.seats.set(s, (rackEl || node).getBoundingClientRect());
+      }
+    });
+
+    felt.querySelectorAll('#okey-istaka [data-tile-id]').forEach((node) => {
+      snap.tiles.set(node.dataset.tileId, node.getBoundingClientRect());
+    });
+
+    felt.querySelectorAll('.cards-hand [data-card-id]').forEach((node) => {
+      snap.cards.set(node.dataset.cardId, node.getBoundingClientRect());
+    });
+
+    return snap;
+  }
+
+  function spawnFlyingGhost({ html, fromRect, toRect, hideTargetEl = null, duration = 350, delay = 0 }) {
+    const layer = el['fx-flight-layer'];
+    if (!layer || !fromRect || !toRect || !html) return;
+    if (fromRect.width === 0 || toRect.width === 0) return;
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html.trim();
+    const ghost = wrap.firstElementChild;
+    if (!ghost) return;
+
+    ghost.classList.add('fx-flying-item');
+    ghost.style.left = `${fromRect.left}px`;
+    ghost.style.top = `${fromRect.top}px`;
+    ghost.style.width = `${fromRect.width}px`;
+    ghost.style.height = `${fromRect.height}px`;
+    ghost.style.transform = 'translate3d(0, 0, 0) scale(1.06)';
+    ghost.style.transition = `transform ${duration}ms cubic-bezier(0.22, 0.9, 0.3, 1) ${delay}ms, opacity 140ms ease`;
+
+    if (hideTargetEl) hideTargetEl.style.visibility = 'hidden';
+    layer.appendChild(ghost);
+
+    const dx = (toRect.left + toRect.width / 2) - (fromRect.left + fromRect.width / 2);
+    const dy = (toRect.top + toRect.height / 2) - (fromRect.top + fromRect.height / 2);
+    const sx = toRect.width / Math.max(1, fromRect.width);
+    const sy = toRect.height / Math.max(1, fromRect.height);
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        ghost.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+      });
+    });
+
+    setTimeout(() => {
+      if (hideTargetEl) hideTargetEl.style.visibility = '';
+      ghost.remove();
+    }, duration + delay + 45);
+  }
+
+  function animateRackFLIP(preTiles, skipTileId = null) {
+    if (!preTiles || preTiles.size === 0) return;
+    const felt = document.getElementById('felt-table');
+    if (!felt) return;
+    felt.querySelectorAll('#okey-istaka [data-tile-id]').forEach((node) => {
+      const tid = node.dataset.tileId;
+      if (!tid || tid === skipTileId) return;
+      const oldRect = preTiles.get(tid);
+      if (!oldRect) return;
+      const newRect = node.getBoundingClientRect();
+      const dx = oldRect.left - newRect.left;
+      const dy = oldRect.top - newRect.top;
+      if (Math.abs(dx) < 2 && Math.abs(dy) < 2) return;
+      node.style.transition = 'none';
+      node.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          node.style.transition = 'transform 240ms cubic-bezier(0.22, 0.9, 0.3, 1)';
+          node.style.transform = '';
+          setTimeout(() => {
+            node.style.transition = '';
+          }, 260);
+        });
+      });
+    });
+  }
+
+  function renderActiveGameWithFLIP() {
+    const pre = captureDomSnapshot();
     renderActiveGame();
+    animateRackFLIP(pre.tiles);
+  }
+
+  function getSeatAnchorRect(seatIdx) {
+    const felt = document.getElementById('felt-table');
+    if (!felt) return null;
+    const node = felt.querySelector(`[data-seat-idx="${seatIdx}"]`);
+    if (!node) return null;
+    const rack = node.querySelector('.opp-istaka-h, .opp-istaka-v');
+    return (rack || node).getBoundingClientRect();
+  }
+
+  function runMoveFlightAnimation(view, preSnap) {
+    const m = view?.lastMove;
+    const felt = document.getElementById('felt-table');
+    if (!m || !felt) return;
+    const me = view.players.find((p) => p.id === state.selfId);
+    if (!me) return;
+
+    if (view.gameId === 'okey') {
+      if (m.type === 'discard' || m.type === 'finish') {
+        const fromRect = m.playerIndex === me.seat
+          ? (preSnap.tiles.get(m.tile?.id) || preSnap.seats.get(m.playerIndex))
+          : preSnap.seats.get(m.playerIndex);
+        const destEl = m.type === 'discard'
+          ? felt.querySelector(`[data-corner-seat="${m.playerIndex}"] .okey-tile`)
+          : felt.querySelector('[data-drop-finish="1"]');
+        const toRect = destEl?.getBoundingClientRect();
+        spawnFlyingGhost({
+          html: UI.renderOkeyTileHtml(m.tile, view.okeySpec),
+          fromRect,
+          toRect,
+          hideTargetEl: m.type === 'discard' ? destEl : null,
+          duration: 360
+        });
+      } else if (m.type === 'draw_deck') {
+        const fromRect = preSnap.okeyDeck || felt.querySelector('[data-okey-deck]')?.getBoundingClientRect();
+        if (m.playerIndex === me.seat && view.myDrawnTileId) {
+          const destEl = felt.querySelector(`#okey-istaka [data-tile-id="${view.myDrawnTileId}"]`);
+          const drawnTile = me.hand?.find((t) => t.id === view.myDrawnTileId);
+          spawnFlyingGhost({
+            html: drawnTile ? UI.renderOkeyTileHtml(drawnTile, view.okeySpec) : UI.renderOkeyTileHtml(null, view.okeySpec, { faceDown: true }),
+            fromRect,
+            toRect: destEl?.getBoundingClientRect(),
+            hideTargetEl: destEl,
+            duration: 360
+          });
+        } else {
+          spawnFlyingGhost({
+            html: UI.renderOkeyTileHtml(null, view.okeySpec, { faceDown: true }),
+            fromRect,
+            toRect: getSeatAnchorRect(m.playerIndex),
+            duration: 360
+          });
+        }
+      } else if (m.type === 'draw_discard') {
+        const fromRect = preSnap.corners.get(m.fromIndex);
+        if (m.playerIndex === me.seat && view.myDrawnTileId) {
+          const destEl = felt.querySelector(`#okey-istaka [data-tile-id="${view.myDrawnTileId}"]`);
+          spawnFlyingGhost({
+            html: UI.renderOkeyTileHtml(m.tile, view.okeySpec),
+            fromRect,
+            toRect: destEl?.getBoundingClientRect(),
+            hideTargetEl: destEl,
+            duration: 360
+          });
+        } else {
+          spawnFlyingGhost({
+            html: UI.renderOkeyTileHtml(m.tile, view.okeySpec),
+            fromRect,
+            toRect: getSeatAnchorRect(m.playerIndex),
+            duration: 360
+          });
+        }
+      }
+      return;
+    }
+
+    if (view.gameId === 'pisti') {
+      const fromRect = m.playerIndex === me.seat
+        ? (preSnap.cards.get(m.card?.id) || preSnap.seats.get(m.playerIndex))
+        : preSnap.seats.get(m.playerIndex);
+      if (m.type === 'play') {
+        const destEl = felt.querySelector('[data-pisti-pile] .pisti-top-card');
+        spawnFlyingGhost({
+          html: UI.renderCardHtml(m.card),
+          fromRect,
+          toRect: destEl?.getBoundingClientRect(),
+          hideTargetEl: destEl,
+          duration: 340
+        });
+      } else if (m.type === 'capture' || m.type === 'pisti') {
+        const midRect = preSnap.pistiPile || felt.querySelector('[data-pisti-pile]')?.getBoundingClientRect();
+        spawnFlyingGhost({
+          html: UI.renderCardHtml(m.card),
+          fromRect,
+          toRect: midRect,
+          duration: 210
+        });
+        spawnFlyingGhost({
+          html: UI.renderCardHtml(null, { faceDown: true }),
+          fromRect: midRect,
+          toRect: getSeatAnchorRect(m.playerIndex),
+          duration: 320,
+          delay: 180
+        });
+      }
+      return;
+    }
+
+    if (view.gameId === 'batak' && m.type === 'play') {
+      const fromRect = m.playerIndex === me.seat
+        ? (preSnap.cards.get(m.card?.id) || preSnap.seats.get(m.playerIndex))
+        : preSnap.seats.get(m.playerIndex);
+      const destEl = felt.querySelector(`[data-trick-seat="${m.playerIndex}"] .card-visual`);
+      spawnFlyingGhost({
+        html: UI.renderCardHtml(m.card),
+        fromRect,
+        toRect: destEl?.getBoundingClientRect(),
+        hideTargetEl: destEl,
+        duration: 320
+      });
+      return;
+    }
+
+    if (view.gameId === 'blof' && m.type === 'play') {
+      const fromRect = preSnap.seats.get(m.playerIndex);
+      const destEl = felt.querySelector('[data-blof-pile] .card-visual');
+      spawnFlyingGhost({
+        html: UI.renderCardHtml(null, { faceDown: true }),
+        fromRect,
+        toRect: destEl?.getBoundingClientRect(),
+        hideTargetEl: destEl,
+        duration: 320
+      });
+      return;
+    }
+
+    if (view.gameId === 'papaz' && (m.type === 'draw' || m.type === 'pair')) {
+      const fromRect = preSnap.seats.get(m.fromIndex);
+      const destEl = m.playerIndex === me.seat && view.myDrawnCardId
+        ? felt.querySelector(`.cards-hand [data-card-id="${view.myDrawnCardId}"]`)
+        : felt.querySelector(`[data-seat-idx="${m.playerIndex}"]`);
+      spawnFlyingGhost({
+        html: UI.renderCardHtml(null, { faceDown: true }),
+        fromRect,
+        toRect: destEl?.getBoundingClientRect(),
+        hideTargetEl: (m.playerIndex === me.seat && view.myDrawnCardId) ? destEl : null,
+        duration: 340
+      });
+    }
+  }
+
+  function runDealFlightAnimation(view) {
+    const felt = document.getElementById('felt-table');
+    if (!felt) return;
+    const centerEl = felt.querySelector('[data-okey-deck], [data-card-deck] .card-visual, #table-center');
+    const fromRect = centerEl?.getBoundingClientRect();
+    if (!fromRect) return;
+
+    const itemHtml = view.gameId === 'okey'
+      ? UI.renderOkeyTileHtml(null, view.okeySpec, { faceDown: true })
+      : UI.renderCardHtml(null, { faceDown: true });
+
+    view.players.forEach((p, i) => {
+      const toRect = getSeatAnchorRect(p.seat);
+      if (!toRect) return;
+      spawnFlyingGhost({
+        html: itemHtml,
+        fromRect,
+        toRect,
+        duration: 300,
+        delay: i * 70
+      });
+    });
   }
 
   function moveOrInsertRackTile(slots, fromSlot, toSlot) {
@@ -855,8 +1146,17 @@
         state.ui.selectedBlofIds = state.ui.selectedBlofIds.filter((id) => myIds.has(id));
       }
 
+      const preSnap = captureDomSnapshot();
       switchView('game');
       renderActiveGame();
+      if (view.gameId === 'okey' && preSnap.tiles.size > 0 && !state.ui.animateDeal) {
+        animateRackFLIP(preSnap.tiles, view.myDrawnTileId);
+      }
+      if (state.ui.animateDeal) {
+        runDealFlightAnimation(view);
+      } else if (state.ui.animateMove) {
+        runMoveFlightAnimation(view, preSnap);
+      }
       state.ui.animateDeal = false;
       state.ui.animateMove = false;
       state.ui.animatePistiDeal = false;
@@ -1278,7 +1578,7 @@
             state.ui.okeyRackSlots[slotIdx] = state.ui.selectedOkeyTileId;
             state.ui.selectedOkeyTileId = null;
             Sound.tile();
-            renderActiveGame();
+            renderActiveGameWithFLIP();
           }
         }
       }
@@ -1364,7 +1664,7 @@
       if (moveOrInsertRackTile(state.ui.okeyRackSlots, dragFromSlot, toSlot)) {
         state.ui.selectedOkeyTileId = null;
         Sound.tile();
-        renderActiveGame();
+        renderActiveGameWithFLIP();
       }
       dragFromSlot = null;
     });
@@ -1425,7 +1725,7 @@
         if (moveOrInsertRackTile(state.ui.okeyRackSlots, fromSlot, toSlot)) {
           state.ui.selectedOkeyTileId = null;
           Sound.tile();
-          renderActiveGame();
+          renderActiveGameWithFLIP();
         }
       }
     });

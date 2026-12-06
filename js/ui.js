@@ -337,10 +337,11 @@
     return ['pos-right', 'pos-top-right', 'pos-top', 'pos-top-left', 'pos-left'];
   }
 
-  function renderSeatBadge(p, metaText, isTurn, extraCls = '') {
+  function renderSeatBadge(p, metaText, isTurn, extraCls = '', isBottomMe = false) {
     const avatar = p.isBot ? '🤖' : escapeHtml((p.name || '?')[0].toUpperCase());
+    const seatAttr = isBottomMe && p && typeof p.seat === 'number' ? `data-seat-idx="${p.seat}"` : '';
     return `
-      <div class="seat-badge ${isTurn ? 'turn' : ''} ${extraCls}">
+      <div class="seat-badge ${isTurn ? 'turn' : ''} ${extraCls}" ${seatAttr}>
         <div class="seat-badge-avatar">${avatar}</div>
         <div class="seat-badge-info">
           <span class="pod-name">${escapeHtml(p.name)}</span>
@@ -403,7 +404,7 @@
           : `<div class="opp-istaka-h" title="${escapeHtml(p.name)} ıstakası"></div>`;
         const moveTag = getMoveTagForSeat(view, p, animateMove);
         return `
-          <div class="seat-slot ${pos}">
+          <div class="seat-slot ${pos}" data-seat-idx="${p.seat}">
             ${rackStrip}
             ${renderSeatBadge(p, `<span class="pod-badge">${p.score}p</span><span>${p.tileCount} taş</span>`, isTurn)}
             ${moveTag ? `<div class="seat-move-toast">${escapeHtml(moveTag)}</div>` : ''}
@@ -417,27 +418,26 @@
       const canDrawLeft = isMyTurn && view.phase === 'draw' && !!leftP?.topDiscard;
       const canDropMine = isMyTurn && view.phase === 'discard';
       const lm = animateMove ? view.lastMove : null;
-      const throwSeat = lm?.type === 'discard' ? lm.playerIndex : -1;
       const drawnFromSeat = lm?.type === 'draw_discard' ? lm.fromIndex : -1;
 
       opponentsHtml += `
-        <div class="corner-discard tl ${drawnFromSeat === topP?.seat ? 'draw-flash' : ''}" title="${escapeHtml(topP?.name || '')} attığı taş">
-          ${topP?.topDiscard ? renderOkeyTileHtml(topP.topDiscard, view.okeySpec, { extraClass: throwSeat === topP?.seat ? 'anim-throw-top' : '' }) : `<span class="corner-label">${escapeHtml(topP?.name || '')}</span>`}
+        <div class="corner-discard tl ${drawnFromSeat === topP?.seat ? 'draw-flash' : ''}" data-corner-seat="${topP?.seat ?? ''}" title="${escapeHtml(topP?.name || '')} attığı taş">
+          ${topP?.topDiscard ? renderOkeyTileHtml(topP.topDiscard, view.okeySpec) : `<span class="corner-label">${escapeHtml(topP?.name || '')}</span>`}
           ${drawnFromSeat === topP?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>
-        <div class="corner-discard tr ${drawnFromSeat === rightP?.seat ? 'draw-flash' : ''}" title="${escapeHtml(rightP?.name || '')} attığı taş">
-          ${rightP?.topDiscard ? renderOkeyTileHtml(rightP.topDiscard, view.okeySpec, { extraClass: throwSeat === rightP?.seat ? 'anim-throw-right' : '' }) : `<span class="corner-label">${escapeHtml(rightP?.name || '')}</span>`}
+        <div class="corner-discard tr ${drawnFromSeat === rightP?.seat ? 'draw-flash' : ''}" data-corner-seat="${rightP?.seat ?? ''}" title="${escapeHtml(rightP?.name || '')} attığı taş">
+          ${rightP?.topDiscard ? renderOkeyTileHtml(rightP.topDiscard, view.okeySpec) : `<span class="corner-label">${escapeHtml(rightP?.name || '')}</span>`}
           ${drawnFromSeat === rightP?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>
-        <div class="corner-discard bl ${canDrawLeft ? 'draw-ready' : ''} ${drawnFromSeat === leftP?.seat ? 'draw-flash' : ''}"
+        <div class="corner-discard bl ${canDrawLeft ? 'draw-ready' : ''} ${drawnFromSeat === leftP?.seat ? 'draw-flash' : ''}" data-corner-seat="${leftP?.seat ?? ''}"
              ${canDrawLeft ? 'data-action="okey-draw-discard" title="Soldan taş al"' : ''}>
-          ${leftP?.topDiscard ? renderOkeyTileHtml(leftP.topDiscard, view.okeySpec, { extraClass: throwSeat === leftP?.seat ? 'anim-throw-left' : '' }) : '<span class="corner-label">Sol Taş</span>'}
+          ${leftP?.topDiscard ? renderOkeyTileHtml(leftP.topDiscard, view.okeySpec) : '<span class="corner-label">Sol Taş</span>'}
           ${canDrawLeft ? '<span class="corner-label" style="color:#86efac">AL</span>' : ''}
           ${drawnFromSeat === leftP?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>
-        <div class="corner-discard br ${canDropMine ? 'drop-ready' : ''} ${drawnFromSeat === me?.seat ? 'draw-flash' : ''}"
+        <div class="corner-discard br ${canDropMine ? 'drop-ready' : ''} ${drawnFromSeat === me?.seat ? 'draw-flash' : ''}" data-corner-seat="${me?.seat ?? ''}"
              ${canDropMine ? 'data-drop-discard="1" data-action="okey-discard-zone" title="Taşı buraya sürükle veya tıkla at"' : ''}>
-          ${me.topDiscard ? renderOkeyTileHtml(me.topDiscard, view.okeySpec, { extraClass: throwSeat === me?.seat ? 'anim-throw-bottom' : '' }) : '<span class="corner-label">Atılan</span>'}
+          ${me.topDiscard ? renderOkeyTileHtml(me.topDiscard, view.okeySpec) : '<span class="corner-label">Atılan</span>'}
           ${canDropMine ? '<span class="corner-label" style="color:var(--gold)">BURAYA AT</span>' : ''}
           ${drawnFromSeat === me?.seat ? '<span class="draw-fly-chip">📤 Alındı</span>' : ''}
         </div>`;
@@ -452,7 +452,7 @@
           `<div class="mini-card-back ${canDraw ? 'selectable' : ''}" ${canDraw ? `data-papaz-draw="${cIdx}" title="Bu kartı çek"` : ''}></div>`
         ).join('');
         return `
-          <div class="seat-slot ${pos}" style="flex-direction:column;">
+          <div class="seat-slot ${pos}" data-seat-idx="${p.seat}" style="flex-direction:column;">
             ${renderSeatBadge(
               p,
               p.safe ? '<span class="pod-badge">✓ Kurtuldu</span>' : `<span>${p.cardCount} kart</span>${canDraw ? '<span class="pod-badge">Seç!</span>' : ''}`,
@@ -481,7 +481,7 @@
           </div>`;
         }
         return `
-          <div class="seat-slot ${pos}" style="flex-direction:column;">
+          <div class="seat-slot ${pos}" data-seat-idx="${p.seat}" style="flex-direction:column;">
             ${renderSeatBadge(p, meta, isTurn)}
             <div class="mini-fan">${miniBacks}</div>
             ${pistiStrip}
@@ -506,7 +506,7 @@
           </div>
 
           <div class="okey-pile-box">
-            <div class="okey-deck-wrap ${deckDrawn ? 'deck-draw-pulse' : ''}" ${canDraw ? 'data-action="okey-draw-deck" title="Ortadan taş çek"' : ''}>
+            <div class="okey-deck-wrap ${deckDrawn ? 'deck-draw-pulse' : ''}" data-okey-deck="1" ${canDraw ? 'data-action="okey-draw-deck" title="Ortadan taş çek"' : ''}>
               ${renderOkeyTileHtml({ id: 'deck', number: 0 }, view.okeySpec, {
                 faceDown: true,
                 extraClass: canDraw ? 'selected' : ''
@@ -537,28 +537,24 @@
         : (view.topCard ? [{ faceDown: false, card: view.topCard }] : []);
       const stepX = 28;
       const stackWidth = Math.max(76, 72 + (stack.length - 1) * stepX);
-      const fromDir = (animateMove && view.lastMove)
-        ? getSeatDirectionForPlayer(view.players.length, me.seat, view.lastMove.playerIndex)
-        : 'bottom';
       const stackHtml = stack.length > 0
-        ? `<div class="pisti-pile-stack" style="width:${stackWidth}px;">
+        ? `<div class="pisti-pile-stack" data-pisti-pile="1" style="width:${stackWidth}px;">
             ${stack.map((item, idx) => {
               const isTop = idx === stack.length - 1;
-              const throwCls = isTop && (uiState.animatePistiThrow || animateMove) ? `anim-throw-${fromDir}` : '';
               return renderCardHtml(item.faceDown ? null : item.card, {
                 faceDown: item.faceDown,
                 specialTag: !item.faceDown ? getSpecialTag('pisti', item.card) : '',
-                extraClass: throwCls,
+                extraClass: isTop ? 'pisti-top-card' : '',
                 style: `left:${idx * stepX}px;top:${idx * 2}px;z-index:${idx + 1};`
               });
             }).join('')}
           </div>`
-        : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Boş</small></div>';
+        : '<div class="trick-slot" data-pisti-pile="1" style="min-height:102px;justify-content:center;"><small>Boş</small></div>';
 
       centerHtml += `
         ${eventBadge}
         <div class="center-row">
-          <div class="okey-pile-box">
+          <div class="okey-pile-box" data-card-deck="1">
             <span>Deste (${view.deckCount})</span>
             ${view.deckCount > 0 ? renderCardHtml(null, { faceDown: true, extraClass: animateDeal ? 'deck-draw-pulse' : '' }) : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Bitti</small></div>'}
           </div>
@@ -613,11 +609,10 @@
 
         const slots = diamondOrder.map(({ player, area, dir }) => {
           const entry = view.currentTrick.find((t) => t.playerIndex === player.seat);
-          const cls = entry && player.seat === latestSeat ? `anim-throw-${dir}` : '';
           return `
-            <div class="trick-slot ${area}">
+            <div class="trick-slot ${area}" data-trick-seat="${player.seat}">
               <small>${escapeHtml(player.name)}</small>
-              ${entry ? renderCardHtml(entry.card, { extraClass: cls }) : ''}
+              ${entry ? renderCardHtml(entry.card) : ''}
             </div>`;
         }).join('');
         centerHtml += `<div class="trick-diamond">${slots}</div>`;
@@ -649,15 +644,11 @@
           </div>`;
       }
 
-      const blofFromDir = (animateMove && view.lastMove?.type === 'play')
-        ? getSeatDirectionForPlayer(view.players.length, me.seat, view.lastMove.playerIndex)
-        : '';
-
       centerHtml += `
         <div class="center-row">
-          <div class="okey-pile-box">
+          <div class="okey-pile-box" data-blof-pile="1">
             <span>Ortadaki Yığın (${view.pileCount})</span>
-            ${view.pileCount > 0 ? renderCardHtml(null, { faceDown: true, extraClass: blofFromDir ? `anim-throw-${blofFromDir}` : '' }) : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Boş</small></div>'}
+            ${view.pileCount > 0 ? renderCardHtml(null, { faceDown: true }) : '<div class="trick-slot" style="min-height:102px;justify-content:center;"><small>Boş</small></div>'}
           </div>
           ${claimHtml}
         </div>
@@ -728,7 +719,7 @@
               <button class="btn-primary btn-sm" data-action="okey-discard" ${uiState.selectedOkeyTileId ? '' : 'disabled'}>Taşı At</button>
             ` : ''}
           </div>
-          ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span>${turnHint}`, isMyTurn && activeGame)}
+          ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span>${turnHint}`, isMyTurn && activeGame, '', true)}
           <div class="controls-right">
             <button class="btn-secondary btn-sm" data-action="okey-sort-runs">1·2·3 Seri Diz</button>
             ${isMyTurn && view.phase === 'discard' ? `
@@ -777,7 +768,7 @@
           <div class="controls-left">
             <span class="pod-badge">Toplam Kart: ${me.capturedCount} · Bu El: +${me.roundPts || 0}p</span>
           </div>
-          ${renderSeatBadge(me, `<span class="pod-badge">${me.liveTotal ?? me.score}p</span><span>${isMyTurn ? 'Sıra Sende' : 'Bekliyor'}</span>`, isMyTurn && activeGame)}
+          ${renderSeatBadge(me, `<span class="pod-badge">${me.liveTotal ?? me.score}p</span><span>${isMyTurn ? 'Sıra Sende' : 'Bekliyor'}</span>`, isMyTurn && activeGame, '', true)}
           <div class="controls-right"></div>
         </div>
         <div class="cards-hand-wrap">
@@ -815,7 +806,7 @@
           <div class="controls-left">
             ${view.trumpSuit ? `<span class="pod-badge">Koz: ${Cards.SUIT_SYMBOLS[view.trumpSuit]} ${Cards.SUIT_NAMES_TR[view.trumpSuit]}</span>` : ''}
           </div>
-          ${renderSeatBadge(me, `<span class="pod-badge">${me.tricksWon}/${me.bid ?? '-'} el</span><span>${me.score}p</span>`, isMyTurn && activeGame)}
+          ${renderSeatBadge(me, `<span class="pod-badge">${me.tricksWon}/${me.bid ?? '-'} el</span><span>${me.score}p</span>`, isMyTurn && activeGame, '', true)}
           <div class="controls-right">
             <span style="font-size:0.8rem;color:var(--text-muted)">${canPlay ? 'Oynanabilir kartı seç' : ''}</span>
           </div>
@@ -843,7 +834,7 @@
       playerHtml = `
         <div class="player-controls-bar">
           <div class="controls-left">${rankSelect}</div>
-          ${renderSeatBadge(me, `<span>${me.cardCount} kart · ${me.score} galibiyet</span>`, isMyTurn && activeGame)}
+          ${renderSeatBadge(me, `<span>${me.cardCount} kart · ${me.score} galibiyet</span>`, isMyTurn && activeGame, '', true)}
           <div class="controls-right">
             ${canAct ? `
               <button class="btn-primary btn-sm" data-action="blof-play" ${selectedIds.size >= 1 && selectedIds.size <= 4 ? '' : 'disabled'}>
@@ -875,7 +866,7 @@
       playerHtml = `
         <div class="player-controls-bar">
           <div class="controls-left"></div>
-          ${renderSeatBadge(me, me.safe ? '<span class="pod-badge">✓ Kurtuldun!</span>' : `<span>${me.cardCount} kart</span>`, isMyTurn && activeGame)}
+          ${renderSeatBadge(me, me.safe ? '<span class="pod-badge">✓ Kurtuldun!</span>' : `<span>${me.cardCount} kart</span>`, isMyTurn && activeGame, '', true)}
           <div class="controls-right">
             ${me.cardCount >= 2 && view.phase === 'playing'
               ? `<button class="btn-secondary btn-sm" data-action="papaz-shuffle">🔀 Kartlarımı Karıştır</button>`
@@ -963,6 +954,8 @@
     GAME_META,
     RULES_HTML,
     escapeHtml,
+    renderCardHtml,
+    renderOkeyTileHtml,
     renderShowcase,
     renderLobbyOptions,
     renderScoreboard,
