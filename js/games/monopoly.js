@@ -168,6 +168,11 @@
       chestDeck: [],
       lastDice: [],
       lastCardText: '',
+      diceSeq: 0,
+      moveSeq: 0,
+      cashSeq: 0,
+      tokenMove: null,
+      lastCashFlow: null,
       dealSeq: 0,
       playSeq: 0,
       lastActionText: '',
@@ -192,6 +197,11 @@
     state.chestDeck = shuffle(CHEST_CARDS);
     state.lastDice = [];
     state.lastCardText = '';
+    state.diceSeq = 0;
+    state.moveSeq = 0;
+    state.cashSeq = 0;
+    state.tokenMove = null;
+    state.lastCashFlow = null;
     state.winnerInfo = null;
 
     for (const p of state.players) {
@@ -318,10 +328,12 @@
         state.lastActionText = `🎂 ${player.name} diğer oyunculardan toplam +${got}₺ topladı!`;
         state.turnPhase = 'end_turn';
       } else if (card.kind === 'move') {
+        state._stepSign = 1;
         if (card.target < player.pos) player.money += 200;
         player.pos = card.target;
         resolveLanding(state, player, diceSum, depth + 1);
       } else if (card.kind === 'relMove') {
+        state._stepSign = card.steps < 0 ? -1 : 1;
         player.pos = (player.pos + card.steps + 40) % 40;
         resolveLanding(state, player, diceSum, depth + 1);
       }
@@ -367,6 +379,41 @@
   }
 
   function handleAction(state, playerId, action) {
+    const snap = state.players.map((p) => ({ id: p.id, pos: p.pos, inJail: p.inJail, money: p.money }));
+    state._stepSign = 1;
+    const res = executeAction(state, playerId, action);
+    if (res && res.ok && action?.type !== 'NEXT_ROUND') {
+      const actorIdx = state.players.findIndex((p) => p.id === playerId);
+      if (actorIdx !== -1) {
+        const before = snap[actorIdx];
+        const after = state.players[actorIdx];
+        if (after.pos !== before.pos || (after.inJail && !before.inJail)) {
+          state.moveSeq += 1;
+          state.tokenMove = {
+            seq: state.moveSeq,
+            playerId: after.id,
+            token: after.token,
+            tokenColor: after.tokenColor,
+            fromPos: before.pos,
+            toPos: after.pos,
+            stepSign: state._stepSign || 1,
+            directJump: !!(after.inJail && !before.inJail)
+          };
+        }
+      }
+      const deltas = state.players
+        .map((p, idx) => ({ playerId: p.id, delta: p.money - snap[idx].money }))
+        .filter((d) => d.delta !== 0);
+      if (deltas.length > 0) {
+        state.cashSeq += 1;
+        state.lastCashFlow = { seq: state.cashSeq, deltas };
+      }
+    }
+    delete state._stepSign;
+    return res;
+  }
+
+  function executeAction(state, playerId, action) {
     if (!action || !action.type) return { ok: false, error: 'Geçersiz hamle.' };
 
     if (action.type === 'NEXT_ROUND') {
@@ -413,6 +460,7 @@
       const isDouble = d1 === d2;
       state.lastDice = [d1, d2];
       state.lastCardText = '';
+      state.diceSeq += 1;
       state.playSeq += 1;
 
       if (player.inJail) {
@@ -689,6 +737,9 @@
       propState: state.propState,
       lastDice: state.lastDice,
       lastCardText: state.lastCardText,
+      diceSeq: state.diceSeq,
+      tokenMove: state.tokenMove,
+      lastCashFlow: state.lastCashFlow,
       dealSeq: state.dealSeq,
       playSeq: state.playSeq,
       lastActionText: state.lastActionText,

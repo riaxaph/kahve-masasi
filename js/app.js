@@ -80,6 +80,10 @@
       tavlaSelectedFrom: null,
       unoPendingWildCardId: null,
       monopolySelectedSpaceId: null,
+      lastMonoDiceSeq: 0,
+      lastMonoMoveSeq: 0,
+      lastMonoCashSeq: 0,
+      monoAnimEpoch: 0,
       lastAnimGameId: null,
       lastAnimDealSeq: 0,
       lastAnimPlaySeq: 0,
@@ -367,6 +371,10 @@
     state.ui.tavlaSelectedFrom = null;
     state.ui.unoPendingWildCardId = null;
     state.ui.monopolySelectedSpaceId = null;
+    state.ui.lastMonoDiceSeq = 0;
+    state.ui.lastMonoMoveSeq = 0;
+    state.ui.lastMonoCashSeq = 0;
+    state.ui.monoAnimEpoch += 1;
     state.ui.lastAnimGameId = null;
     state.ui.lastAnimDealSeq = 0;
     state.ui.lastAnimPlaySeq = 0;
@@ -1156,6 +1164,155 @@
     }
   }
 
+  function runMonopolyEffects(view) {
+    const felt = document.getElementById('felt-table');
+    const layer = el['fx-flight-layer'];
+    if (!felt || !layer || view.gameId !== 'monopoly') return;
+
+    // 1) Dice Tumbling Effect
+    if (view.diceSeq > 0 && view.diceSeq !== state.ui.lastMonoDiceSeq) {
+      state.ui.lastMonoDiceSeq = view.diceSeq;
+      felt.querySelectorAll('.mono-die-cube').forEach((dieEl, idx) => {
+        dieEl.classList.remove('rolling', 'roll-alt');
+        void dieEl.offsetWidth;
+        dieEl.classList.add('rolling');
+        if (idx === 1) dieEl.classList.add('roll-alt');
+      });
+      Sound.tile();
+      setTimeout(() => { Sound.tile(); }, 130);
+    }
+
+    // 2) Step-by-Step Perimeter Token Hopping Effect
+    if (view.tokenMove && view.tokenMove.seq !== state.ui.lastMonoMoveSeq) {
+      const tm = view.tokenMove;
+      state.ui.lastMonoMoveSeq = tm.seq;
+      const walkEpoch = ++state.ui.monoAnimEpoch;
+
+      const path = [tm.fromPos];
+      if (tm.directJump || tm.fromPos === tm.toPos) {
+        if (tm.fromPos !== tm.toPos) path.push(tm.toPos);
+      } else {
+        let cur = tm.fromPos;
+        const step = tm.stepSign < 0 ? -1 : 1;
+        while (cur !== tm.toPos && path.length < 41) {
+          cur = (cur + step + 40) % 40;
+          path.push(cur);
+        }
+      }
+
+      const rects = path
+        .map((id) => ({ id, rect: felt.querySelector(`[data-mono-space="${id}"]`)?.getBoundingClientRect() }))
+        .filter((x) => x.rect && x.rect.width > 0);
+
+      if (rects.length >= 2) {
+        const destTok = felt.querySelector(`[data-mono-token="${tm.playerId}"]`);
+        if (destTok) destTok.style.visibility = 'hidden';
+
+        const walker = document.createElement('span');
+        walker.className = 'mono-tok fx-mono-walker';
+        walker.style.background = tm.tokenColor;
+        walker.textContent = tm.token;
+        const r0 = rects[0].rect;
+        const tokSize = 24;
+        const originX = r0.left + r0.width / 2 - tokSize / 2;
+        const originY = r0.top + r0.height / 2 - tokSize / 2;
+        walker.style.left = `${originX}px`;
+        walker.style.top = `${originY}px`;
+        walker.style.width = `${tokSize}px`;
+        walker.style.height = `${tokSize}px`;
+
+        const stepMs = path.length <= 2 ? 280 : Math.min(78, Math.max(42, Math.floor(660 / (rects.length - 1))));
+        walker.style.transition = `transform ${stepMs}ms cubic-bezier(0.25, 0.85, 0.35, 1)`;
+        layer.appendChild(walker);
+
+        let idx = 1;
+        const advanceStep = () => {
+          if (walkEpoch !== state.ui.monoAnimEpoch || !walker.isConnected) {
+            if (destTok) destTok.style.visibility = '';
+            walker.remove();
+            return;
+          }
+          if (idx >= rects.length) {
+            if (destTok) destTok.style.visibility = '';
+            walker.remove();
+            Sound.tile();
+            return;
+          }
+          const stepEntry = rects[idx];
+          const dx = (stepEntry.rect.left + stepEntry.rect.width / 2 - tokSize / 2) - originX;
+          const dy = (stepEntry.rect.top + stepEntry.rect.height / 2 - tokSize / 2) - originY;
+          walker.classList.toggle('hop-alt', idx % 2 === 1);
+          walker.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.2)`;
+
+          const cellEl = felt.querySelector(`[data-mono-space="${stepEntry.id}"]`);
+          if (cellEl) {
+            cellEl.classList.add('step-lit');
+            setTimeout(() => cellEl.classList.remove('step-lit'), stepMs + 120);
+          }
+
+          idx += 1;
+          setTimeout(advanceStep, stepMs);
+        };
+        requestAnimationFrame(() => requestAnimationFrame(advanceStep));
+      }
+    }
+
+    // 3) Flying Colorful Monopoly Banknotes + Wallet Delta Toast
+    if (view.lastCashFlow && view.lastCashFlow.seq !== state.ui.lastMonoCashSeq) {
+      state.ui.lastMonoCashSeq = view.lastCashFlow.seq;
+      const deltas = view.lastCashFlow.deltas || [];
+      const bankRect = felt.querySelector('[data-mono-bank="1"]')?.getBoundingClientRect();
+      const payer = deltas.find((d) => d.delta < 0);
+      const receiver = deltas.find((d) => d.delta > 0);
+      const pickDenom = (absAmt) => {
+        if (absAmt >= 400) return 500;
+        if (absAmt >= 100) return 100;
+        if (absAmt >= 50) return 50;
+        if (absAmt >= 20) return 20;
+        return 10;
+      };
+
+      if (deltas.length === 2 && payer && receiver) {
+        const fromRect = felt.querySelector(`[data-mono-wallet="${payer.playerId}"]`)?.getBoundingClientRect() || bankRect;
+        const toRect = felt.querySelector(`[data-mono-wallet="${receiver.playerId}"]`)?.getBoundingClientRect() || bankRect;
+        spawnFlyingGhost({
+          html: UI.renderMonoBillHtml(pickDenom(Math.abs(payer.delta)), 1),
+          fromRect,
+          toRect,
+          itemWidth: 54,
+          itemHeight: 28,
+          fadeOut: true,
+          duration: 460
+        });
+      } else {
+        deltas.forEach((d, idx) => {
+          const wRect = felt.querySelector(`[data-mono-wallet="${d.playerId}"]`)?.getBoundingClientRect();
+          if (!wRect || !bankRect) return;
+          spawnFlyingGhost({
+            html: UI.renderMonoBillHtml(pickDenom(Math.abs(d.delta)), 1),
+            fromRect: d.delta > 0 ? bankRect : wRect,
+            toRect: d.delta > 0 ? wRect : bankRect,
+            itemWidth: 54,
+            itemHeight: 28,
+            fadeOut: true,
+            duration: 420,
+            delay: idx * 70
+          });
+        });
+      }
+
+      deltas.forEach((d) => {
+        const wNode = felt.querySelector(`[data-mono-wallet="${d.playerId}"]`);
+        if (!wNode) return;
+        const badge = document.createElement('span');
+        badge.className = `mono-cash-delta ${d.delta > 0 ? 'gain' : 'loss'}`;
+        badge.textContent = `${d.delta > 0 ? '+' : ''}${d.delta}₺`;
+        wNode.appendChild(badge);
+        setTimeout(() => badge.remove(), 1200);
+      });
+    }
+  }
+
   function runDealFlightAnimation(view) {
     if (['satranc', 'tavla', 'monopoly'].includes(view.gameId)) return;
     const felt = document.getElementById('felt-table');
@@ -1269,12 +1426,20 @@
       if (gameChanged) {
         state.ui.chessFlipped = null;
         state.ui.monopolySelectedSpaceId = null;
+        state.ui.lastMonoDiceSeq = 0;
+        state.ui.lastMonoMoveSeq = 0;
+        state.ui.lastMonoCashSeq = 0;
       }
       if (state.ui.animateDeal) {
         state.ui.chessSelected = null;
         state.ui.chessPromoPending = null;
         state.ui.tavlaSelectedFrom = null;
         state.ui.unoPendingWildCardId = null;
+        if (view.gameId === 'monopoly') {
+          state.ui.lastMonoDiceSeq = view.diceSeq || 0;
+          state.ui.lastMonoMoveSeq = view.tokenMove?.seq || 0;
+          state.ui.lastMonoCashSeq = view.lastCashFlow?.seq || 0;
+        }
       }
 
       if (view.gameId === 'blof') {
@@ -1292,6 +1457,9 @@
         runDealFlightAnimation(view);
       } else if (state.ui.animateMove) {
         runMoveFlightAnimation(view, preSnap);
+      }
+      if (view.gameId === 'monopoly' && !state.ui.animateDeal) {
+        runMonopolyEffects(view);
       }
       state.ui.animateDeal = false;
       state.ui.animateMove = false;

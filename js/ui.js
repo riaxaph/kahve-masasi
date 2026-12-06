@@ -1285,6 +1285,38 @@
     return { opponentsHtml, centerHtml, playerHtml };
   }
 
+  function decomposeMonopolyBills(amount) {
+    let rem = Math.max(0, Math.floor(amount || 0));
+    if (rem === 0) return [];
+    const denoms = [500, 100, 50, 20, 10, 5, 1];
+    const counts = { 500: 0, 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 };
+
+    if (rem >= 1000) { counts[500] += 1; rem -= 500; }
+    if (rem >= 400)  { counts[100] += 2; rem -= 200; }
+    if (rem >= 150)  { counts[50]  += 1; rem -= 50;  }
+    if (rem >= 60)   { counts[20]  += 1; rem -= 20;  }
+    if (rem >= 30)   { counts[10]  += 1; rem -= 10;  }
+
+    for (const d of denoms) {
+      const q = Math.floor(rem / d);
+      if (q > 0) {
+        counts[d] += q;
+        rem -= q * d;
+      }
+    }
+    return denoms.filter((d) => counts[d] > 0).map((d) => ({ denom: d, count: counts[d] }));
+  }
+
+  function renderMonoBillHtml(denom, count = 1, extraClass = '') {
+    return `
+      <div class="mono-bill bill-${denom} ${extraClass}" title="${count} × ${denom}₺">
+        <span class="mbill-val tl">${denom}₺</span>
+        <span class="mbill-center">M${denom}</span>
+        <span class="mbill-val br">${denom}₺</span>
+        ${count > 1 ? `<span class="mbill-qty">×${count}</span>` : ''}
+      </div>`;
+  }
+
   function renderMonoDiceFace(val) {
     const pipMap = {
       1: [4],
@@ -1379,7 +1411,7 @@
       }
 
       const tokensHtml = occupants.length > 0
-        ? `<div class="mono-tokens">${occupants.map((p) => `<span class="mono-tok" style="background:${p.tokenColor}" title="${escapeHtml(p.name)}">${p.token}</span>`).join('')}</div>`
+        ? `<div class="mono-tokens">${occupants.map((p) => `<span class="mono-tok" data-mono-token="${escapeHtml(p.id)}" style="background:${p.tokenColor}" title="${escapeHtml(p.name)}">${p.token}</span>`).join('')}</div>`
         : '';
 
       if (sCls === 'corner') {
@@ -1472,8 +1504,35 @@
       deedBodyHtml = `<div style="padding:8px 0;font-size:0.78rem;color:#475569;text-align:center;">${selSpace.amount ? `Vergi Tutarı: ${selSpace.amount}₺` : 'Özel Tahta Karesi'}</div>`;
     }
 
+    const walletsRailHtml = view.players.map((p) => {
+      const bills = decomposeMonopolyBills(p.bankrupt ? 0 : p.money);
+      const isCur = p.id === view.turnPlayerId;
+      const ownedCount = view.spaces.filter((s) => view.propState[s.id]?.ownerId === p.id).length;
+      return `
+        <div class="mono-wallet-card ${isCur ? 'turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}"
+             data-mono-wallet="${escapeHtml(p.id)}" style="border-left:5px solid ${p.tokenColor}">
+          <div class="mwc-head">
+            <div class="mbc-left">
+              <span class="mbc-tok" style="background:${p.tokenColor}">${p.token}</span>
+              <div>
+                <div class="mbc-name">${escapeHtml(p.name)}${p.id === me.id ? ' (Sen)' : ''} ${p.inJail ? '🔒' : ''}</div>
+                <small class="mbc-pos">${escapeHtml(view.spaces[p.pos]?.short || '')} · ${ownedCount} tapu</small>
+              </div>
+            </div>
+            <strong class="mbc-cash">${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
+          </div>
+          <div class="mwc-bills-fan">
+            ${bills.length > 0
+              ? bills.map((b) => renderMonoBillHtml(b.denom, b.count)).join('')
+              : `<span class="mwc-empty">${p.bankrupt ? 'İflas Etti' : 'Nakit Yok (0₺)'}</span>`}
+          </div>
+        </div>`;
+    }).join('');
+
     const centerHtml = `
       <div class="mono-stage">
+        <div class="mono-wallets-rail">${walletsRailHtml}</div>
+
         <div class="mono-board">
           ${spacesHtml}
           <div class="mono-center-classic">
@@ -1484,7 +1543,7 @@
               </div>
             </div>
 
-            <div class="mono-brand-center">
+            <div class="mono-brand-center" data-mono-bank="1">
               <div class="mono-classic-logo">MONOPOLY</div>
               ${diceVisual}
               ${view.lastCardText ? `<div class="mono-drawn-card-toast">${escapeHtml(view.lastCardText)}</div>` : ''}
@@ -1500,20 +1559,6 @@
         </div>
 
         <div class="mono-console">
-          <div class="mono-players-tray">
-            ${view.players.map((p) => `
-              <div class="mono-bank-card ${p.id === view.turnPlayerId ? 'turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="border-left:5px solid ${p.tokenColor}">
-                <div class="mbc-left">
-                  <span class="mbc-tok" style="background:${p.tokenColor}">${p.token}</span>
-                  <div>
-                    <div class="mbc-name">${escapeHtml(p.name)} ${p.inJail ? '🔒' : ''}</div>
-                    <small class="mbc-pos">${escapeHtml(view.spaces[p.pos]?.short || '')}</small>
-                  </div>
-                </div>
-                <strong class="mbc-cash">${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
-              </div>`).join('')}
-          </div>
-
           <div class="mono-status-box">
             <div class="mono-action-banner">${escapeHtml(view.lastActionText)}</div>
             <div class="mono-controls-row">
@@ -2159,6 +2204,8 @@
     renderShowcase,
     renderLobbyOptions,
     renderScoreboard,
-    renderGameView
+    renderGameView,
+    decomposeMonopolyBills,
+    renderMonoBillHtml
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
