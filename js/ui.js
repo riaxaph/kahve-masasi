@@ -1285,13 +1285,73 @@
     return { opponentsHtml, centerHtml, playerHtml };
   }
 
+  function renderMonoDiceFace(val) {
+    const pipMap = {
+      1: [4],
+      2: [0, 8],
+      3: [0, 4, 8],
+      4: [0, 2, 6, 8],
+      5: [0, 2, 4, 6, 8],
+      6: [0, 2, 3, 5, 6, 8]
+    };
+    const active = new Set(pipMap[val] || [4]);
+    let dots = '';
+    for (let i = 0; i < 9; i++) {
+      dots += `<span class="mdie-pip ${active.has(i) ? (val === 1 ? 'on red' : 'on') : ''}"></span>`;
+    }
+    return `<div class="mono-die-cube">${dots}</div>`;
+  }
+
+  function renderMonoSvgIcon(space) {
+    if (space.type === 'rail') {
+      return `<svg class="mono-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#1e293b" d="M12 2c-4 0-8 .5-8 4v9.5C4 17.43 5.57 19 7.5 19L6 20.5v.5h12v-.5L16.5 19c1.93 0 3.5-1.57 3.5-3.5V6c0-3.5-4-4-8-4zM7.5 17c-.83 0-1.5-.67-1.5-1.5S6.67 14 7.5 14s1.5.67 1.5 1.5S8.33 17 7.5 17zm3.5-6H6V6h5v5zm5.5 6c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zm1.5-6h-5V6h5v5z"/></svg>`;
+    }
+    if (space.id === 12) {
+      return `<svg class="mono-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#d97706" d="M9 21c0 .5.4 1 1 1h4c.6 0 1-.5 1-1v-1H9v1zm3-19C8.1 2 5 5.1 5 9c0 2.4 1.2 4.5 3 5.7V17c0 .5.4 1 1 1h6c.6 0 1-.5 1-1v-2.3c1.8-1.2 3-3.3 3-5.7 0-3.9-3.1-7-7-7z"/></svg>`;
+    }
+    if (space.id === 28) {
+      return `<svg class="mono-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0284c7" d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>`;
+    }
+    if (space.type === 'chance') {
+      return `<span class="mono-q-mark">?</span>`;
+    }
+    if (space.type === 'chest') {
+      return `<svg class="mono-svg" viewBox="0 0 24 24" aria-hidden="true"><path fill="#0369a1" d="M5 7h14l1 4H4l1-4zm-1 5h16v8a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-8zm6 2v2h4v-2h-4z"/><path fill="#eab308" d="M7 4h10l2 3H5l2-3z"/></svg>`;
+    }
+    if (space.type === 'tax') {
+      return `<span class="mono-tax-gem">◆</span>`;
+    }
+    return '';
+  }
+
   function renderMonopolyParts(view, uiState, me, isMyTurn) {
     const playerById = new Map(view.players.map((p) => [p.id, p]));
+    const MONO_COLORS = {
+      brown: '#8b4513',
+      lightblue: '#87cefa',
+      pink: '#d93a96',
+      orange: '#f7941d',
+      red: '#e11d24',
+      yellow: '#facc15',
+      green: '#16a34a',
+      darkblue: '#0056b3',
+      rail: '#334155',
+      util: '#475569'
+    };
+
     const gridPos = (id) => {
       if (id <= 10) return `grid-row:11;grid-column:${11 - id};`;
       if (id <= 19) return `grid-row:${21 - id};grid-column:1;`;
       if (id <= 30) return `grid-row:1;grid-column:${id - 19};`;
       return `grid-row:${id - 29};grid-column:11;`;
+    };
+
+    const sideClass = (id) => {
+      if (id === 0 || id === 10 || id === 20 || id === 30) return 'corner';
+      if (id < 10) return 'side-bot';
+      if (id < 20) return 'side-left';
+      if (id < 30) return 'side-top';
+      return 'side-right';
     };
 
     const curPlayer = view.players.find((p) => p.id === view.turnPlayerId) || view.players[0];
@@ -1306,94 +1366,198 @@
       const ps = view.propState[s.id];
       const owner = ps?.ownerId ? playerById.get(ps.ownerId) : null;
       const occupants = view.players.filter((p) => !p.bankrupt && p.pos === s.id);
-      const housesLabel = ps?.houses > 0
-        ? (ps.houses === 5 ? '<span class="mono-houses">🏨</span>' : `<span class="mono-houses">${'🏠'.repeat(ps.houses)}</span>`)
-        : '';
       const isSelected = s.id === selSpace.id;
       const isCurPos = s.id === curPlayer.pos;
-      const tokensHtml = occupants.map((p) => `<span class="mono-tok" style="background:${p.tokenColor}" title="${escapeHtml(p.name)}">${p.token}</span>`).join('');
-      const barHtml = s.color ? `<div class="mono-color-bar" style="background:${s.color}"></div>` : '';
+      const sCls = sideClass(s.id);
+      const bandColor = s.group ? (MONO_COLORS[s.group] || s.color) : null;
+
+      let buildingsHtml = '';
+      if (ps?.houses > 0) {
+        buildingsHtml = ps.houses === 5
+          ? `<span class="mono-hotel-chip" title="Otel"></span>`
+          : `<span class="mono-houses-row" title="${ps.houses} Ev">${Array.from({ length: ps.houses }, () => '<i class="mono-h-chip"></i>').join('')}</span>`;
+      }
+
+      const tokensHtml = occupants.length > 0
+        ? `<div class="mono-tokens">${occupants.map((p) => `<span class="mono-tok" style="background:${p.tokenColor}" title="${escapeHtml(p.name)}">${p.token}</span>`).join('')}</div>`
+        : '';
+
+      if (sCls === 'corner') {
+        let cornerInner = '';
+        if (s.type === 'go') {
+          cornerInner = `<div class="mc-go"><small>GEÇİNCE +200₺ AL</small><strong>BAŞLA</strong><span class="mc-go-arrow">←</span></div>`;
+        } else if (s.type === 'jail') {
+          cornerInner = `<div class="mc-jail"><div class="mc-jail-bars"><span>KODES</span></div><small class="mc-jail-visit">ZİYARET</small></div>`;
+        } else if (s.type === 'parking') {
+          cornerInner = `<div class="mc-park"><small>ÜCRETSİZ</small><span class="mc-park-p">P</span><small>OTOPARK</small></div>`;
+        } else if (s.type === 'gotojail') {
+          cornerInner = `<div class="mc-gotojail"><span>🚔</span><strong>KODESE GİT!</strong></div>`;
+        }
+        return `
+          <div class="mono-cell corner ${isSelected ? 'selected' : ''} ${isCurPos ? 'active-pos' : ''}"
+               style="${gridPos(s.id)}" data-mono-space="${s.id}">
+            ${cornerInner}
+            ${tokensHtml}
+          </div>`;
+      }
+
+      const showBand = s.type === 'prop' && bandColor;
+      const bandHtml = showBand
+        ? `<div class="mono-color-bar" style="background:${bandColor}">${buildingsHtml}</div>`
+        : '';
+      const iconHtml = !showBand ? renderMonoSvgIcon(s) : '';
+      const priceText = s.price ? (ps?.mortgaged ? 'İPOTEK' : `${s.price}₺`) : (s.amount ? `-${s.amount}₺` : '');
+      const ownerRibbon = owner ? `<span class="mono-owner-tag" style="background:${owner.tokenColor}" title="Sahip: ${escapeHtml(owner.name)}"></span>` : '';
+
       return `
-        <div class="mono-cell ${isSelected ? 'selected' : ''} ${isCurPos ? 'active-pos' : ''} ${ps?.mortgaged ? 'mortgaged' : ''}"
-             style="${gridPos(s.id)}${owner ? `border-color:${owner.tokenColor};` : ''}"
-             data-mono-space="${s.id}">
-          ${barHtml}
-          <div class="mono-cell-name">${escapeHtml(s.short || s.name)}</div>
-          ${s.price ? `<div class="mono-cell-price">${ps?.mortgaged ? 'İPOT' : `${s.price}₺`}</div>` : ''}
-          ${housesLabel}
-          ${owner ? `<span class="mono-owner-dot" style="background:${owner.tokenColor}"></span>` : ''}
-          <div class="mono-tokens">${tokensHtml}</div>
+        <div class="mono-cell ${sCls} ${isSelected ? 'selected' : ''} ${isCurPos ? 'active-pos' : ''} ${ps?.mortgaged ? 'mortgaged' : ''}"
+             style="${gridPos(s.id)}" data-mono-space="${s.id}">
+          ${bandHtml}
+          <div class="mono-cell-body">
+            ${iconHtml}
+            <div class="mono-cell-name">${escapeHtml(s.short || s.name)}</div>
+            ${priceText ? `<div class="mono-cell-price">${priceText}</div>` : ''}
+          </div>
+          ${ownerRibbon}
+          ${tokensHtml}
         </div>`;
     }).join('');
-
-    const playersStrip = view.players.map((p) => `
-      <div class="mono-player-chip ${p.id === view.turnPlayerId ? 'turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="border-left:4px solid ${p.tokenColor}">
-        <span>${p.token} ${escapeHtml(p.name)}</span>
-        <strong>${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
-        ${p.inJail ? '<small>🔒</small>' : ''}
-      </div>`).join('');
 
     const curSpace = view.spaces[me.pos];
     const canBuy = isMyTurn && view.turnPhase === 'buy_or_pass';
     const canEnd = isMyTurn && view.turnPhase === 'end_turn';
-    const diceHtml = view.lastDice.length === 2
-      ? `<span class="pod-badge">🎲 ${view.lastDice[0]} + ${view.lastDice[1]}</span>`
-      : '';
-
     const canManageSelected = selPs && selPs.ownerId === me.id && isMyTurn;
     const isPropType = selSpace.type === 'prop';
+    const selBandColor = selSpace.group ? (MONO_COLORS[selSpace.group] || selSpace.color || '#334155') : '#334155';
+    const isDarkTextBanner = selSpace.group === 'yellow' || selSpace.group === 'lightblue';
     const myProps = view.spaces.filter((s) => view.propState[s.id]?.ownerId === me.id);
 
+    const diceVisual = view.lastDice.length === 2
+      ? `<div class="mono-dice-pair">${renderMonoDiceFace(view.lastDice[0])}${renderMonoDiceFace(view.lastDice[1])}</div>`
+      : '';
+
+    let deedBodyHtml = '';
+    if (selSpace.type === 'prop') {
+      deedBodyHtml = `
+        <table class="deed-rent-table">
+          <tr><td>Kira (Arsa)</td><td class="num">${selSpace.rent[0]}₺</td></tr>
+          <tr><td>Tam Renk Seti</td><td class="num">${selSpace.rent[0] * 2}₺</td></tr>
+          <tr><td>🏠 1 Ev ile</td><td class="num">${selSpace.rent[1]}₺</td></tr>
+          <tr><td>🏠 2 Ev ile</td><td class="num">${selSpace.rent[2]}₺</td></tr>
+          <tr><td>🏠 3 Ev ile</td><td class="num">${selSpace.rent[3]}₺</td></tr>
+          <tr><td>🏠 4 Ev ile</td><td class="num">${selSpace.rent[4]}₺</td></tr>
+          <tr><td><strong>🏨 OTEL ile</strong></td><td class="num"><strong>${selSpace.rent[5]}₺</strong></td></tr>
+        </table>
+        <div class="deed-foot-meta">
+          <span>Ev Maliyeti: <strong>${selSpace.houseCost}₺</strong></span>
+          <span>İpotek: <strong>${Math.floor(selSpace.price / 2)}₺</strong></span>
+        </div>`;
+    } else if (selSpace.type === 'rail') {
+      deedBodyHtml = `
+        <table class="deed-rent-table">
+          <tr><td>1 İstasyon</td><td class="num">25₺</td></tr>
+          <tr><td>2 İstasyon</td><td class="num">50₺</td></tr>
+          <tr><td>3 İstasyon</td><td class="num">100₺</td></tr>
+          <tr><td>4 İstasyon</td><td class="num">200₺</td></tr>
+        </table>
+        <div class="deed-foot-meta"><span>Fiyat: <strong>200₺</strong></span><span>İpotek: <strong>100₺</strong></span></div>`;
+    } else if (selSpace.type === 'util') {
+      deedBodyHtml = `
+        <table class="deed-rent-table">
+          <tr><td>Tek İdare</td><td class="num">Zar × 4₺</td></tr>
+          <tr><td>İki İdare Birden</td><td class="num">Zar × 10₺</td></tr>
+        </table>
+        <div class="deed-foot-meta"><span>Fiyat: <strong>150₺</strong></span><span>İpotek: <strong>75₺</strong></span></div>`;
+    } else {
+      deedBodyHtml = `<div style="padding:8px 0;font-size:0.78rem;color:#475569;text-align:center;">${selSpace.amount ? `Vergi Tutarı: ${selSpace.amount}₺` : 'Özel Tahta Karesi'}</div>`;
+    }
+
     const centerHtml = `
-      <div class="mono-board">
-        ${spacesHtml}
-        <div class="mono-center">
-          <div class="mono-title-row">
-            <strong style="color:var(--gold);letter-spacing:1px;">🎩 MONOPOLY</strong>
-            ${diceHtml}
-          </div>
-          <div class="mono-players-strip">${playersStrip}</div>
-          <div class="mono-action-banner">${escapeHtml(view.lastActionText)}</div>
-          ${view.lastCardText ? `<div class="mono-card-banner">${escapeHtml(view.lastCardText)}</div>` : ''}
-
-          <div class="mono-controls-row">
-            ${isMyTurn && view.turnPhase === 'roll' ? `
-              ${me.inJail && me.money >= 50 ? `<button class="btn-secondary btn-sm" data-action="mono-pay-jail">💳 50₺ Çık</button>` : ''}
-              ${me.inJail && me.jailCards > 0 ? `<button class="btn-gold btn-sm" data-action="mono-jail-card">🎫 Kart Kullan</button>` : ''}
-              <button class="btn-primary btn-sm" data-action="mono-roll">🎲 Zar At</button>
-            ` : ''}
-            ${canBuy ? `
-              <button class="btn-primary btn-sm" data-action="mono-buy" ${me.money >= curSpace.price ? '' : 'disabled'}>🏡 Al (${curSpace.price}₺)</button>
-              <button class="btn-secondary btn-sm" data-action="mono-pass-buy">Alma</button>
-            ` : ''}
-            ${canEnd ? `
-              ${me.money >= 0
-                ? `<button class="btn-primary btn-sm" data-action="mono-end-turn">✅ Sırayı Bitir</button>`
-                : `<button class="btn-danger btn-sm" data-action="mono-bankrupt">🏳️ İflas Et (${me.money}₺)</button>`}
-            ` : ''}
-          </div>
-
-          <div class="mono-inspector">
-            <div class="mono-insp-head" style="${selSpace.color ? `background:${selSpace.color};color:#fff` : ''}">
-              <strong>${escapeHtml(selSpace.name)}</strong>
-              <span>${selSpace.price ? `${selSpace.price}₺` : ''}</span>
+      <div class="mono-stage">
+        <div class="mono-board">
+          ${spacesHtml}
+          <div class="mono-center-classic">
+            <div class="mono-deck-slot chest-slot">
+              <div class="mono-deck-card chest">
+                <span>💰</span>
+                <small>KAMU FONU</small>
+              </div>
             </div>
-            <div class="mono-insp-body">
-              <div>${selOwner ? `Sahip: ${selOwner.token} ${escapeHtml(selOwner.name)}${selPs.mortgaged ? ' (İpotekli)' : ''}` : (selSpace.price ? 'Sahipsiz — Satın alınabilir' : 'Özel Kare')}</div>
-              ${isPropType ? `<div style="font-size:0.72rem;color:var(--text-muted)">Kira: ${selSpace.rent[0]}₺ · Ev: ${selSpace.houseCost}₺ · Mevcut: ${selPs?.houses === 5 ? 'Otel 🏨' : `${selPs?.houses || 0} Ev`}</div>` : ''}
+
+            <div class="mono-brand-center">
+              <div class="mono-classic-logo">MONOPOLY</div>
+              ${diceVisual}
+              ${view.lastCardText ? `<div class="mono-drawn-card-toast">${escapeHtml(view.lastCardText)}</div>` : ''}
+            </div>
+
+            <div class="mono-deck-slot chance-slot">
+              <div class="mono-deck-card chance">
+                <span>?</span>
+                <small>ŞANS</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mono-console">
+          <div class="mono-players-tray">
+            ${view.players.map((p) => `
+              <div class="mono-bank-card ${p.id === view.turnPlayerId ? 'turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}" style="border-left:5px solid ${p.tokenColor}">
+                <div class="mbc-left">
+                  <span class="mbc-tok" style="background:${p.tokenColor}">${p.token}</span>
+                  <div>
+                    <div class="mbc-name">${escapeHtml(p.name)} ${p.inJail ? '🔒' : ''}</div>
+                    <small class="mbc-pos">${escapeHtml(view.spaces[p.pos]?.short || '')}</small>
+                  </div>
+                </div>
+                <strong class="mbc-cash">${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
+              </div>`).join('')}
+          </div>
+
+          <div class="mono-status-box">
+            <div class="mono-action-banner">${escapeHtml(view.lastActionText)}</div>
+            <div class="mono-controls-row">
+              ${isMyTurn && view.turnPhase === 'roll' ? `
+                ${me.inJail && me.money >= 50 ? `<button class="btn-secondary btn-sm" data-action="mono-pay-jail">💳 50₺ Çık</button>` : ''}
+                ${me.inJail && me.jailCards > 0 ? `<button class="btn-gold btn-sm" data-action="mono-jail-card">🎫 Kart Kullan</button>` : ''}
+                <button class="btn-primary btn-sm" data-action="mono-roll">🎲 Zar At</button>
+              ` : ''}
+              ${canBuy ? `
+                <button class="btn-primary btn-sm" data-action="mono-buy" ${me.money >= curSpace.price ? '' : 'disabled'}>🏡 Satın Al (${curSpace.price}₺)</button>
+                <button class="btn-secondary btn-sm" data-action="mono-pass-buy">Alma</button>
+              ` : ''}
+              ${canEnd ? `
+                ${me.money >= 0
+                  ? `<button class="btn-primary btn-sm" data-action="mono-end-turn">✅ Sırayı Bitir</button>`
+                  : `<button class="btn-danger btn-sm" data-action="mono-bankrupt">🏳️ İflas Et (${me.money}₺)</button>`}
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="mono-title-deed">
+            <div class="deed-banner" style="background:${selBandColor};color:${isDarkTextBanner ? '#111827' : '#ffffff'}">
+              <small>TAPU SENEDİ</small>
+              <strong>${escapeHtml(selSpace.name)}</strong>
+            </div>
+            <div class="deed-body">
+              <div class="deed-owner-line">
+                ${selOwner
+                  ? `<span style="color:${selOwner.tokenColor};font-weight:800;">● Sahip: ${selOwner.token} ${escapeHtml(selOwner.name)}${selPs.mortgaged ? ' (İPOT)' : ''}</span>`
+                  : (selSpace.price ? `<span>Sahipsiz · Fiyat: <strong>${selSpace.price}₺</strong></span>` : '<span>Tapusuz Alan</span>')}
+              </div>
+              ${deedBodyHtml}
               ${canManageSelected ? `
                 <div class="mono-insp-actions">
                   ${isPropType ? `<button class="btn-gold btn-sm" data-mono-act="BUILD_HOUSE" data-space-id="${selSpace.id}">🏠 Ev Kur</button>` : ''}
                   ${isPropType && selPs.houses > 0 ? `<button class="btn-secondary btn-sm" data-mono-act="SELL_HOUSE" data-space-id="${selSpace.id}">🔨 Ev Sat</button>` : ''}
                   ${!selPs.mortgaged ? `<button class="btn-secondary btn-sm" data-mono-act="MORTGAGE" data-space-id="${selSpace.id}">🏦 İpotek</button>` : `<button class="btn-gold btn-sm" data-mono-act="UNMORTGAGE" data-space-id="${selSpace.id}">✅ Kaldır</button>`}
-                </div>
-              ` : ''}
+                </div>` : ''}
             </div>
           </div>
 
           ${myProps.length > 0 ? `
             <div class="mono-my-deeds">
-              ${myProps.map((s) => `<button class="deed-chip ${s.id === selSpace.id ? 'active' : ''}" style="border-top:3px solid ${s.color || '#64748b'}" data-mono-space="${s.id}">${escapeHtml(s.short)}</button>`).join('')}
+              ${myProps.map((s) => `<button class="deed-chip ${s.id === selSpace.id ? 'active' : ''}" style="border-top:4px solid ${MONO_COLORS[s.group] || '#64748b'}" data-mono-space="${s.id}">${escapeHtml(s.short)}</button>`).join('')}
             </div>` : ''}
         </div>
       </div>`;
