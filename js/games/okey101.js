@@ -755,23 +755,33 @@
     state.lastActionText = `${state.round}. El (101 Okey) başladı! Okey: ${COLOR_NAMES_TR[state.okeySpec.color]} ${state.okeySpec.number}. Sıra ${starter.name}'de (22 taş).`;
   }
 
+  function findBestStockoutPlayerIndex(state) {
+    return state.players.reduce((bestIdx, p, idx) => {
+      const bestP = state.players[bestIdx];
+      if (p.opened !== bestP.opened) return p.opened ? idx : bestIdx;
+      const pSum = p.hand.reduce((s, t) => s + tilePenaltyValue(t, state.okeySpec), 0) + (p.penaltyPts || 0);
+      const bSum = bestP.hand.reduce((s, t) => s + tilePenaltyValue(t, state.okeySpec), 0) + (bestP.penaltyPts || 0);
+      return pSum < bSum ? idx : bestIdx;
+    }, 0);
+  }
+
   function finalizeRound(state, winnerIdx, finishContext = {}) {
     const winPlayer = state.players[winnerIdx];
     const mult = (finishContext.discardedOkey ? 2 : 1) * (finishContext.oneTurn ? 2 : 1) * (finishContext.pairsFinish ? 2 : 1);
     const clampedMult = Math.min(4, mult);
-    const winBonus = finishContext.deckEmpty ? -101 : (-101 * Math.min(2, clampedMult));
+    const winBonus = finishContext.deckEmpty ? 0 : (-101 * Math.min(2, clampedMult));
     const someoneOpenedPairs = state.players.some((p) => p.openedMode === 'pairs');
 
     const breakdown = state.players.map((p, idx) => {
       let roundPts = p.penaltyPts || 0;
       let status = '';
-      if (idx === winnerIdx) {
-        roundPts += winBonus;
-        status = finishContext.discardedOkey ? 'Okey Atarak Bitti!' : (finishContext.oneTurn ? 'Elden Bitti!' : 'Bitti');
-      } else if (finishContext.deckEmpty) {
+      if (finishContext.deckEmpty) {
         const handSum = p.hand.reduce((s, t) => s + tilePenaltyValue(t, state.okeySpec), 0);
         roundPts += handSum;
-        status = p.opened ? `Kalan (${p.hand.length})` : 'Açamadı';
+        status = p.opened ? `El Kalanı (${p.hand.length} taş)` : `Açamadı (${handSum}p)`;
+      } else if (idx === winnerIdx) {
+        roundPts += winBonus;
+        status = finishContext.discardedOkey ? 'Okey Atarak Bitti!' : (finishContext.oneTurn ? 'Elden Bitti!' : 'Bitti');
       } else if (!p.opened) {
         roundPts += 202 * clampedMult;
         status = `Açamadı (+${202 * clampedMult})`;
@@ -792,7 +802,9 @@
     state.winnerInfo = {
       winnerId: winPlayer.id,
       winnerName: winPlayer.name,
-      title: isMatchOver ? `🏆 101 Okey Şampiyonu: ${champ.name}!` : `🎉 ${winPlayer.name} Eli Bitirdi!`,
+      title: isMatchOver
+        ? `🏆 101 Okey Şampiyonu: ${champ.name}!`
+        : (finishContext.deckEmpty ? '🃏 Ortadaki Taşlar Tükendi — El Bitti!' : `🎉 ${winPlayer.name} Eli Bitirdi!`),
       detail: `${finishContext.reason || 'El tamamlandı.'} ${isMatchOver ? '(En düşük toplam puan kazanır!)' : ''}`,
       breakdown
     };
@@ -822,9 +834,7 @@
     if (action.type === 'DRAW_DECK') {
       if (state.phase !== 'draw') return { ok: false, error: 'Önce elinden bir taş atmalısın.' };
       if (state.deck.length === 0) {
-        const bestIdx = state.players.reduce((best, p, idx) =>
-          p.hand.reduce((s, t) => s + tilePenaltyValue(t, state.okeySpec), 0) <
-          state.players[best].hand.reduce((s, t) => s + tilePenaltyValue(t, state.okeySpec), 0) ? idx : best, 0);
+        const bestIdx = findBestStockoutPlayerIndex(state);
         finalizeRound(state, bestIdx, { deckEmpty: true, reason: 'Ortadaki taşlar tükendi!' });
         return { ok: true, event: 'round_over' };
       }
@@ -837,12 +847,17 @@
       state.lastDrawnByPlayerId = player.id;
       state.lastDrawnTileId = tile.id;
       state.lastMove = { type: 'draw_deck', playerIndex: pIdx };
-      state.lastActionText = `${player.name} ortadan taş çekti.`;
+      state.lastActionText = state.deck.length === 0
+        ? `⚠️ ${player.name} ortadaki SON taşı çekti! Attığı taştan sonra kimse çekemeden el biter.`
+        : `${player.name} ortadan taş çekti.`;
       return { ok: true, event: 'tile' };
     }
 
     if (action.type === 'DRAW_DISCARD') {
       if (state.phase !== 'draw') return { ok: false, error: 'Önce elinden bir taş atmalısın.' };
+      if (state.deck.length === 0) {
+        return { ok: false, error: 'Ortadaki son taş çekildiği için yandan taş alınamaz!' };
+      }
       const leftIdx = (pIdx + state.players.length - 1) % state.players.length;
       const leftPlayer = state.players[leftIdx];
       if (leftPlayer.discards.length === 0) return { ok: false, error: 'Solunda alınacak taş yok.' };
@@ -1131,6 +1146,16 @@
 
       state.openedThisTurnIndex = null;
       state.lastMove = { type: 'discard', playerIndex: pIdx, tile: discarded };
+
+      if (state.deck.length === 0) {
+        const bestIdx = findBestStockoutPlayerIndex(state);
+        finalizeRound(state, bestIdx, {
+          deckEmpty: true,
+          reason: `Ortadaki son taş çekildi — ${player.name} son taşı (${COLOR_NAMES_TR[discarded.color]} ${discarded.isFake ? 'Sahte' : discarded.number}) attı${penaltyNote} ve el bitti!`
+        });
+        return { ok: true, event: 'round_over' };
+      }
+
       state.turnIndex = (state.turnIndex + 1) % state.players.length;
       state.phase = 'draw';
       const nextP = state.players[state.turnIndex];
@@ -1151,7 +1176,7 @@
       const leftIdx = (pIdx + state.players.length - 1) % state.players.length;
       const leftTop = state.players[leftIdx].discards[state.players[leftIdx].discards.length - 1];
       let takeLeft = false;
-      if (leftTop) {
+      if (leftTop && state.deck.length > 0) {
         if (bot.opened && bot.openedMode === 'series') {
           if (state.tableMelds.some((m) => evaluateTileOnMeld(m, leftTop, state.okeySpec))) takeLeft = true;
         } else if (!bot.opened) {
