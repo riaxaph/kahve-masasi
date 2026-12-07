@@ -130,7 +130,7 @@
         <li><strong>El Açma:</strong> En az <strong>101 puan</strong> (Katlamalıda son baraj üstü) seri/per veya en az <strong>5 çift</strong> açabilirsin. Hatalı açılışta taşlar geri döner (+101 ceza).</li>
         <li><strong>Çift Açma &amp; Çift Ekleme:</strong> Masada herhangi bir oyuncu çift açtıysa, elini açmış olan herkes (seri açanlar dahil) yere yeni çiftler indirebilir.</li>
         <li><strong>Yandan Alma:</strong> Soldan taş alırsan o tur el açıp o taşı kullanmak zorundasın; kullanamazsan <em>Geri Koy</em> diyebilirsin (Standart modda +101 ceza).</li>
-        <li><strong>İşleme &amp; Okey Alma (Çalma):</strong> Elini açtıktan sonra ıstakandan 1 taş seçip masadaki perlere tıkla. Yerdeki <strong>Okey (★)</strong> yerine geçen gerçek taşı tıklarsan <strong>Okey doğrudan ıstakana gelir!</strong></li>
+        <li><strong>İşleme &amp; Okey Alma (Çalma):</strong> Elini açtıktan sonra ıstakandan 1 taş seçip masadaki perlere tıkla. Yerdeki <strong>Okey (★)</strong> yerine geçen gerçek taşı tıklarsan <strong>Okey doğrudan ıstakana gelir!</strong> (Aynı sayı perlerinde Okey alabilmek için o perin <strong>4 renk</strong> tamamlanmış olması gerekir.)</li>
         <li><strong>Cezalar:</strong> Okey veya masaya işler taş atmak +101 ceza; açamadan biterse +202 (+404 okey/elden/çift); elde kalan Okey +101 ceza sayılır. En düşük puan kazanır!</li>
       </ul>`,
     pisti: `

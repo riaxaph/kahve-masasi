@@ -210,16 +210,19 @@
 
       if (meld.kind === 'set') {
         const wildIdx = meld.tiles.findIndex((t) => isOkeyTile(t, okeySpec));
-        if (wildIdx !== -1 && eff.number === meld.meta.number) {
+        // Official 101 Okey rule: to steal Okey from a same-number set, all 4 color slots must already be present!
+        if (wildIdx !== -1 && meld.tiles.length >= 4 && eff.number === meld.meta.number) {
           const realColors = meld.tiles
-            .filter((_, idx) => idx !== wildIdx)
+            .filter((t) => !isOkeyTile(t, okeySpec))
             .map((t) => effectiveTile(t, okeySpec).color);
           if (!realColors.includes(eff.color)) {
             const takenOkey = meld.tiles[wildIdx];
             const newTiles = meld.tiles.slice();
             newTiles[wildIdx] = tile;
-            const updatedColors = newTiles.map((t, idx) =>
-              isOkeyTile(t, okeySpec) ? (COLORS.find((c) => !realColors.includes(c) && c !== eff.color) || 'wild') : effectiveTile(t, okeySpec).color
+            const nextReal = [...realColors, eff.color];
+            const remPlaceholders = COLORS.filter((c) => !nextReal.includes(c));
+            const updatedColors = newTiles.map((t) =>
+              isOkeyTile(t, okeySpec) ? (remPlaceholders.shift() || 'wild') : effectiveTile(t, okeySpec).color
             );
             return {
               action: 'steal_okey',
@@ -256,22 +259,28 @@
 
     if (meld.kind === 'set') {
       if (meld.tiles.length >= 4) return null;
-      if (eff.wild) {
-        const nextCol = COLORS.find((c) => !meld.meta.colors.includes(c)) || 'wild';
-        return {
-          action: 'extend',
-          takenOkey: null,
-          tiles: [...meld.tiles, tile],
-          meta: { ...meld.meta, colors: [...meld.meta.colors, nextCol] }
-        };
+      const realColors = meld.tiles
+        .filter((t) => !isOkeyTile(t, okeySpec))
+        .map((t) => effectiveTile(t, okeySpec).color);
+      if (!eff.wild) {
+        if (eff.number !== meld.meta.number) return null;
+        if (realColors.includes(eff.color)) return null;
       }
-      if (eff.number !== meld.meta.number) return null;
-      if (meld.meta.colors.includes(eff.color)) return null;
+      const nextTiles = [...meld.tiles, tile];
+      const nextReal = eff.wild ? realColors : [...realColors, eff.color];
+      const remPlaceholders = COLORS.filter((c) => !nextReal.includes(c));
+      const updatedColors = nextTiles.map((t) =>
+        isOkeyTile(t, okeySpec) ? (remPlaceholders.shift() || 'wild') : effectiveTile(t, okeySpec).color
+      );
       return {
         action: 'extend',
         takenOkey: null,
-        tiles: [...meld.tiles, tile],
-        meta: { ...meld.meta, colors: [...meld.meta.colors, eff.color] }
+        tiles: nextTiles,
+        meta: {
+          ...meld.meta,
+          colors: updatedColors,
+          slotMeta: nextTiles.map((t, idx) => ({ color: updatedColors[idx], number: meld.meta.number, isWild: isOkeyTile(t, okeySpec), tileId: t.id }))
+        }
       };
     }
 
