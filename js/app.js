@@ -78,6 +78,7 @@
       chessFlipped: null,
       chessPromoPending: null,
       tavlaSelectedFrom: null,
+      tavlaAutoGate: false,
       unoPendingWildCardId: null,
       monopolySelectedSpaceId: null,
       monoTradeDraft: null,
@@ -2015,7 +2016,24 @@
         // Tavla Actions
         if (act === 'tavla-roll') {
           state.ui.tavlaSelectedFrom = null;
-          dispatchAction({ type: 'ROLL' });
+          dispatchAction({ type: 'ROLL', autoGate: !!state.ui.tavlaAutoGate });
+          return;
+        }
+        if (act === 'tavla-undo') {
+          state.ui.tavlaSelectedFrom = null;
+          dispatchAction({ type: 'UNDO' });
+          return;
+        }
+        if (act === 'tavla-commit') {
+          state.ui.tavlaSelectedFrom = null;
+          dispatchAction({ type: 'COMMIT_TURN' });
+          return;
+        }
+        if (act === 'tavla-toggle-auto-gate') {
+          state.ui.tavlaAutoGate = !state.ui.tavlaAutoGate;
+          state.ui.tavlaSelectedFrom = null;
+          Sound.tile();
+          renderActiveGame();
           return;
         }
         // UNO Actions
@@ -2147,7 +2165,14 @@
         return;
       }
 
-      // Tavla Point Click
+      // Tavla Direct Gate Claim & Point Click
+      const tavlaGateBtn = e.target.closest('[data-tavla-gate]');
+      if (tavlaGateBtn && view.gameId === 'tavla') {
+        if (view.phase !== 'move' || view.turnPlayerId !== state.selfId) return;
+        state.ui.tavlaSelectedFrom = null;
+        dispatchAction({ type: 'MAKE_GATE', to: Number(tavlaGateBtn.dataset.tavlaGate) });
+        return;
+      }
       const tavlaPt = e.target.closest('[data-tavla-point]');
       if (tavlaPt && view.gameId === 'tavla') {
         if (view.phase !== 'move' || view.turnPlayerId !== state.selfId) return;
@@ -2167,10 +2192,24 @@
             return;
           }
         }
+        if (sel === null && state.ui.tavlaAutoGate && pt !== 'bar' && pt !== 'off') {
+          const ptNum = Number(pt);
+          const hasOutward = legal.some((m) => String(m.from) === String(pt));
+          const isGateReady = (view.gateTargets || []).some((g) => g.to === ptNum);
+          if (isGateReady && !hasOutward) {
+            dispatchAction({ type: 'MAKE_GATE', to: ptNum });
+            return;
+          }
+        }
         if (legal.some((m) => String(m.from) === String(pt))) {
           state.ui.tavlaSelectedFrom = pt;
           Sound.tile();
           renderActiveGame();
+        } else if (sel === null && state.ui.tavlaAutoGate && pt !== 'bar' && pt !== 'off') {
+          const ptNum = Number(pt);
+          if ((view.gateTargets || []).some((g) => g.to === ptNum)) {
+            dispatchAction({ type: 'MAKE_GATE', to: ptNum });
+          }
         }
         return;
       }

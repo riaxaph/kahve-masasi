@@ -196,6 +196,7 @@
       <ul>
         <li>Zarı at ve 15 pulunu kendi evine taşıyıp dışarı topla (çift zarda 4 hamle hakkı!).</li>
         <li>Rakibin tek pulu (açığı) üzerine inersen pulu <strong>kırarsın</strong>; rakip kırıktan girmeden diğer pulları oynayamaz.</li>
+        <li><strong>Otomatik Kapı Al</strong> seçeneği açıkken zar attığında güvenli kapıları otomatik kapatabilir veya tahtadaki 🏰 butonlarıyla tek tıkla kapı alabilirsin. Yanlış hamle yaptıysan turu onaylamadan <strong>↩️ Geri Al</strong> butonunu kullan.</li>
         <li>Tüm pulların evindeyken zar değerine göre pulları topla. Rakip tek pul toplayamadan bitirirsen <strong>Mars (2 Puan)</strong>!</li>
       </ul>`,
     uno: `
@@ -1235,6 +1236,24 @@
     return { opponentsHtml: '', centerHtml, playerHtml };
   }
 
+  const DIE_PIP_MAP = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8]
+  };
+
+  function renderDicePips(val) {
+    const active = new Set(DIE_PIP_MAP[val] || [4]);
+    let dots = '';
+    for (let i = 0; i < 9; i++) {
+      dots += `<span class="mdie-pip ${active.has(i) ? (val === 1 ? 'on red' : 'on') : ''}"></span>`;
+    }
+    return dots;
+  }
+
   function renderTavlaParts(view, uiState, me, others, isMyTurn) {
     const opp = others[0] || view.players.find((p) => p.id !== me.id) || view.players[0];
     const bottomColor = me.color || 'w';
@@ -1244,6 +1263,7 @@
     const botRightPts = bottomColor === 'w' ? [6, 5, 4, 3, 2, 1] : [19, 20, 21, 22, 23, 24];
 
     const selFrom = uiState.tavlaSelectedFrom;
+    const autoGate = !!uiState.tavlaAutoGate;
     const legal = view.legalMoves || [];
     const movableFromSet = new Set(legal.map((m) => String(m.from)));
     const targetsFromSel = selFrom !== null
@@ -1253,6 +1273,12 @@
     for (const m of targetsFromSel) {
       if (!targetByTo.has(String(m.to))) targetByTo.set(String(m.to), m);
     }
+    const gateByPt = new Map();
+    if (autoGate && isMyTurn && view.phase === 'move' && selFrom === null) {
+      for (const g of (view.gateTargets || [])) {
+        gateByPt.set(g.to, g);
+      }
+    }
 
     const renderPoint = (pt, isTop) => {
       const val = view.board.points[pt];
@@ -1260,6 +1286,7 @@
       const checkerColor = val > 0 ? 'w' : 'b';
       const isSelected = String(selFrom) === String(pt);
       const targetMove = targetByTo.get(String(pt));
+      const gatePlan = gateByPt.get(pt);
       const canSelect = selFrom === null && isMyTurn && view.phase === 'move' && movableFromSet.has(String(pt));
       const darkTri = pt % 2 === 1;
       const cls = [
@@ -1268,7 +1295,8 @@
         darkTri ? 'tri-dark' : 'tri-light',
         isSelected ? 'selected' : '',
         canSelect ? 'movable' : '',
-        targetMove ? 'target' : ''
+        targetMove ? 'target' : '',
+        gatePlan ? 'gate-ready' : ''
       ].filter(Boolean).join(' ');
 
       const shown = Math.min(count, 5);
@@ -1282,17 +1310,32 @@
           <div class="tavla-pt-num">${pt}</div>
           <div class="tavla-stack">${checkers}</div>
           ${targetMove ? `<span class="tavla-die-hint">${targetMove.die}</span>` : ''}
+          ${gatePlan ? `<button class="tavla-gate-pill" data-tavla-gate="${pt}" title="Zarlarla (${gatePlan.dice.join('+')}) tek tıkla kapı al">🏰 ${gatePlan.dice.join('+')}</button>` : ''}
         </div>`;
     };
 
     const canSelectBar = isMyTurn && view.phase === 'move' && movableFromSet.has('bar');
     const barSelected = selFrom === 'bar';
     const canBearOffTarget = targetByTo.has('off');
-    const diceShown = view.dice.length > 0 ? view.dice : (view.lastRolledDice || []);
+    const rawDice = view.dice.length > 0 ? view.dice : (view.lastRolledDice || []);
+    const diceShown = rawDice.length === 2 && rawDice[0] === rawDice[1]
+      ? [rawDice[0], rawDice[0], rawDice[0], rawDice[0]]
+      : rawDice;
+    const remCounts = new Map();
+    for (const d of (view.remainingDice || [])) {
+      remCounts.set(d, (remCounts.get(d) || 0) + 1);
+    }
 
     const renderDie = (d) => {
-      const used = view.dice.length > 0 && !view.remainingDice.includes(d);
-      return `<div class="tavla-die ${used ? 'used' : ''}">${d}</div>`;
+      const left = remCounts.get(d) || 0;
+      const used = view.dice.length > 0 && left <= 0;
+      if (!used && view.dice.length > 0) remCounts.set(d, left - 1);
+      return `<div class="tavla-die ${used ? 'used' : ''}" title="Zar: ${d}">${renderDicePips(d)}</div>`;
+    };
+
+    const renderOffSlices = (count, color) => {
+      const shown = Math.min(15, count);
+      return Array.from({ length: shown }, () => `<span class="tavla-off-slice ${color}"></span>`).join('');
     };
 
     const centerHtml = `
@@ -1301,11 +1344,22 @@
         <div class="tavla-header-strip">
           ${renderSeatBadge(opp, `<span class="pod-badge">${opp.color === 'w' ? '⚪ Beyaz' : '⚫ Siyah'}</span><span>Toplanan: ${opp.borneOff}/15</span><span>Skor: ${opp.score}</span>`, view.phase !== 'round_over' && opp.id === view.turnPlayerId)}
           <div class="tavla-dice-bar">
-            ${diceShown.map((d) => renderDie(d)).join('')}
+            <div class="tavla-dice-group">
+              ${diceShown.map((d) => renderDie(d)).join('')}
+            </div>
             ${isMyTurn && view.phase === 'roll'
               ? `<button class="btn-primary btn-sm" data-action="tavla-roll">🎲 Zar At</button>`
               : ''}
-            ${view.remainingDice.length > 0 ? `<small style="color:var(--gold)">Kalan: ${view.remainingDice.join('-')}</small>` : ''}
+            ${view.canUndo
+              ? `<button class="btn-gold btn-sm" data-action="tavla-undo" title="Son hamleyi geri al">↩️ Geri Al</button>`
+              : ''}
+            ${view.canCommit
+              ? `<button class="btn-primary btn-sm" data-action="tavla-commit">✅ Onayla</button>`
+              : ''}
+            ${view.remainingDice.length > 0 ? `<small class="tavla-rem-label">Kalan: ${view.remainingDice.join('-')}</small>` : ''}
+            <button class="tavla-auto-toggle ${autoGate ? 'on' : ''}" data-action="tavla-toggle-auto-gate" title="Açıkken zar attığında güvenli kapıyı otomatik alır; tahtadaki 🏰 işaretli üçgenlerden tek tıkla da kapı alabilirsin">
+              <span>${autoGate ? '☑' : '☐'}</span> 🏰 Otomatik Kapı Al
+            </button>
           </div>
         </div>
         <div class="tavla-board">
@@ -1327,18 +1381,31 @@
             <div class="tavla-row">${botRightPts.map((pt) => renderPoint(pt, false)).join('')}</div>
           </div>
           <div class="tavla-off-tray ${canBearOffTarget ? 'target' : ''}" data-tavla-point="off" title="Pul Toplama Alanı">
-            <small>Topla</small>
-            <span class="pod-badge">${view.board.borneOff[me.color]}/15</span>
+            <div class="tavla-off-stack">${renderOffSlices(opp.borneOff || 0, opp.color)}</div>
+            <div class="tavla-off-mid">
+              <small>Topla</small>
+              <span class="pod-badge">${view.board.borneOff[me.color]}/15</span>
+            </div>
+            <div class="tavla-off-stack">${renderOffSlices(view.board.borneOff[me.color] || 0, me.color)}</div>
             ${canBearOffTarget ? `<span class="tavla-die-hint">${targetByTo.get('off').die}</span>` : ''}
           </div>
         </div>
       </div>`;
 
+    const hintMsg = isMyTurn && view.phase === 'confirm'
+      ? 'Hamlelerini kontrol et: ✅ Onayla veya ↩️ Geri Al'
+      : (isMyTurn && view.phase === 'move'
+        ? (selFrom ? 'Hedef üçgene veya Topla alanına tıkla' : (autoGate && (view.gateTargets?.length || 0) > 0 ? 'Kendi puluna tıkla ya da 🏰 Kapı Al noktasına bas' : 'Kendi puluna tıkla (ya da bar)'))
+        : '');
+
     const playerHtml = `
       <div class="player-controls-bar">
-        <div class="controls-left"><span class="hint-text">${isMyTurn && view.phase === 'move' ? (selFrom ? 'Hedef üçgene veya Topla alanına tıkla' : 'Kendi puluna tıkla (ya da bar)') : ''}</span></div>
+        <div class="controls-left"><span class="hint-text">${hintMsg}</span></div>
         ${renderSeatBadge(me, `<span class="pod-badge">${me.color === 'w' ? '⚪ Beyaz' : '⚫ Siyah'}</span><span>Toplanan: ${me.borneOff}/15 · Skor: ${me.score}</span>`, isMyTurn && view.phase !== 'round_over', '', true)}
-        <div class="controls-right"></div>
+        <div class="controls-right">
+          ${view.canUndo ? `<button class="btn-gold btn-sm" data-action="tavla-undo">↩️ Geri Al</button>` : ''}
+          ${view.canCommit ? `<button class="btn-primary btn-sm" data-action="tavla-commit">✅ Sırayı Ver</button>` : ''}
+        </div>
       </div>`;
 
     return { opponentsHtml: '', centerHtml, playerHtml };
@@ -1460,20 +1527,7 @@
   }
 
   function renderMonoDiceFace(val) {
-    const pipMap = {
-      1: [4],
-      2: [0, 8],
-      3: [0, 4, 8],
-      4: [0, 2, 6, 8],
-      5: [0, 2, 4, 6, 8],
-      6: [0, 2, 3, 5, 6, 8]
-    };
-    const active = new Set(pipMap[val] || [4]);
-    let dots = '';
-    for (let i = 0; i < 9; i++) {
-      dots += `<span class="mdie-pip ${active.has(i) ? (val === 1 ? 'on red' : 'on') : ''}"></span>`;
-    }
-    return `<div class="mono-die-cube">${dots}</div>`;
+    return `<div class="mono-die-cube">${renderDicePips(val)}</div>`;
   }
 
   function renderMonoSvgIcon(space) {

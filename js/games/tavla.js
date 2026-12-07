@@ -183,6 +183,60 @@
     return score + pip;
   }
 
+  function getAutoGatePlans(snap, color, remainingDice) {
+    if (!remainingDice || remainingDice.length === 0) return [];
+    const sign = color === 'w' ? 1 : -1;
+    const plansByTarget = new Map();
+    const firstMoves = getLegalFirstMoves(snap, color, remainingDice);
+
+    for (const m1 of firstMoves) {
+      if (m1.to === 'off') continue;
+      const curCount = snap.points[m1.to] * sign;
+      const from1Count = m1.from === 'bar' ? snap.bar[color] : (snap.points[m1.from] * sign);
+
+      // 1-step gate: moving a checker onto our own blot (count === 1) to make a safe kapı
+      if (curCount === 1) {
+        const nextSnap = applyStepToSnap(snap, color, m1);
+        const breaksGate = m1.from !== 'bar' && from1Count === 2;
+        const cand = {
+          to: m1.to,
+          steps: [m1],
+          breaksGate,
+          resultSnap: nextSnap,
+          score: scoreBoardForColor(nextSnap, color)
+        };
+        const prev = plansByTarget.get(m1.to);
+        if (!prev || cand.score > prev.score) plansByTarget.set(m1.to, cand);
+      }
+
+      // 2-step gate: placing 2 checkers on an empty point (or hit opponent blot) using two dice
+      if (curCount <= 0 && remainingDice.length >= 2) {
+        const idx1 = remainingDice.indexOf(m1.die);
+        const rem1 = remainingDice.slice(0, idx1).concat(remainingDice.slice(idx1 + 1));
+        const snap1 = applyStepToSnap(snap, color, m1);
+        const secondMoves = getLegalFirstMoves(snap1, color, rem1);
+        for (const m2 of secondMoves) {
+          if (m2.to !== m1.to) continue;
+          const from2CountBefore = m2.from === 'bar' ? snap1.bar[color] : (snap1.points[m2.from] * sign);
+          const breaksGate = (m1.from !== 'bar' && from1Count === 2 && m2.from !== m1.from)
+            || (m2.from !== 'bar' && from2CountBefore === 2 && m2.from !== m1.from);
+          const snap2 = applyStepToSnap(snap1, color, m2);
+          const cand = {
+            to: m1.to,
+            steps: [m1, m2],
+            breaksGate,
+            resultSnap: snap2,
+            score: scoreBoardForColor(snap2, color)
+          };
+          const prev = plansByTarget.get(m1.to);
+          if (!prev || cand.score > prev.score) plansByTarget.set(m1.to, cand);
+        }
+      }
+    }
+
+    return Array.from(plansByTarget.values()).sort((a, b) => b.score - a.score);
+  }
+
   function createMatch(players, options = {}) {
     const targetScore = Number(options.targetScore) || 3;
     const state = {
@@ -203,6 +257,7 @@
       dice: [],
       remainingDice: [],
       lastRolledDice: [],
+      turnUndoStack: [],
       dealSeq: 0,
       playSeq: 0,
       lastMove: null,
@@ -226,6 +281,7 @@
     state.dice = [];
     state.remainingDice = [];
     state.lastRolledDice = [];
+    state.turnUndoStack = [];
     state.lastMove = null;
     state.phase = 'roll';
     state.turnIndex = (state.round - 1) % 2;
@@ -257,6 +313,41 @@
     state.lastActionText = state.winnerInfo.title;
   }
 
+  function finalizeHumanOrBotPostMove(state, pIdx, player, prefixText, blockedDieHint) {
+    if (state.board.borneOff[player.color] >= 15) {
+      finishTavlaRound(state, pIdx);
+      return { ok: true, event: 'win' };
+    }
+
+    const nextLegal = state.remainingDice.length > 0
+      ? getLegalFirstMoves(state.board, player.color, state.remainingDice)
+      : [];
+
+    if (nextLegal.length === 0) {
+      const blockedOut = state.remainingDice.length > 0;
+      if (player.isBot) {
+        state.remainingDice = [];
+        state.dice = [];
+        state.turnUndoStack = [];
+        state.turnIndex = 1 - state.turnIndex;
+        state.phase = 'roll';
+        const nxt = state.players[state.turnIndex];
+        state.lastActionText = blockedOut
+          ? `${player.name} oynadı; kalan zar (${blockedDieHint}) için hamle kalmadı. Sıra ${nxt.name}'de.`
+          : `${player.name} hamlesini tamamladı. Sıra ${nxt.name}'de — zar at.`;
+      } else {
+        state.phase = 'confirm';
+        state.lastActionText = blockedOut
+          ? `${prefixText} Kalan zar (${state.remainingDice.join(', ')}) oynanamıyor — Onayla veya Geri Al.`
+          : `${prefixText} Tüm zarlar oynandı — Onayla veya Geri Al.`;
+      }
+    } else {
+      state.phase = 'move';
+      state.lastActionText = `${prefixText} (Kalan zar: ${state.remainingDice.join(', ')})`;
+    }
+    return { ok: true, event: 'tile' };
+  }
+
   function handleAction(state, playerId, action) {
     if (!action || !action.type) return { ok: false, error: 'Geçersiz hamle.' };
 
@@ -283,6 +374,7 @@
       state.dice = [d1, d2];
       state.lastRolledDice = [d1, d2];
       state.remainingDice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
+      state.turnUndoStack = [];
       state.playSeq += 1;
 
       const legal = getLegalFirstMoves(state.board, player.color, state.remainingDice);
@@ -296,9 +388,57 @@
         return { ok: true, event: 'tile' };
       }
 
+      if (action.autoGate && !player.isBot) {
+        const gatePlans = getAutoGatePlans(state.board, player.color, state.remainingDice);
+        const baseScore = scoreBoardForColor(state.board, player.color);
+        const preferred = gatePlans.find((g) => !g.breaksGate) || gatePlans[0];
+        if (preferred && (preferred.score >= baseScore - 15 || gatePlans.some((g) => !g.breaksGate))) {
+          state.turnUndoStack.push({
+            board: cloneSnap(state.board),
+            remainingDice: state.remainingDice.slice(),
+            lastMove: state.lastMove
+          });
+          let hitMade = false;
+          for (const st of preferred.steps) {
+            state.board = applyStepToSnap(state.board, player.color, st);
+            const di = state.remainingDice.indexOf(st.die);
+            if (di !== -1) state.remainingDice.splice(di, 1);
+            if (st.hit) hitMade = true;
+            state.lastMove = { from: st.from, to: st.to, color: player.color, hit: st.hit };
+          }
+          const rollLabel = `${player.name} ${d1}-${d2}${d1 === d2 ? ' (ÇİFT!)' : ''} attı · 🏰 Otomatik ${preferred.to} kapısı alındı${hitMade ? ' (pul kırıldı!)' : ''}!`;
+          return finalizeHumanOrBotPostMove(state, pIdx, player, rollLabel, preferred.steps[0].die);
+        }
+      }
+
       state.phase = 'move';
       state.lastActionText = `${player.name} ${d1}-${d2}${d1 === d2 ? ' (ÇİFT!)' : ''} attı.`;
       return { ok: true, event: 'tile' };
+    }
+
+    if (action.type === 'MAKE_GATE') {
+      if (state.phase !== 'move') return { ok: false, error: 'Önce zar atmalısın!' };
+      const toPt = Number(action.to);
+      const plans = getAutoGatePlans(state.board, player.color, state.remainingDice);
+      const plan = plans.find((p) => p.to === toPt);
+      if (!plan) return { ok: false, error: 'Bu hanede mevcut zarlarla kapı alınamıyor.' };
+
+      state.turnUndoStack.push({
+        board: cloneSnap(state.board),
+        remainingDice: state.remainingDice.slice(),
+        lastMove: state.lastMove
+      });
+      let hitMade = false;
+      for (const st of plan.steps) {
+        state.board = applyStepToSnap(state.board, player.color, st);
+        const dIdx = state.remainingDice.indexOf(st.die);
+        if (dIdx !== -1) state.remainingDice.splice(dIdx, 1);
+        if (st.hit) hitMade = true;
+        state.lastMove = { from: st.from, to: st.to, color: player.color, hit: st.hit };
+      }
+      state.playSeq += 1;
+      const text = `🏰 ${player.name} ${plan.to} kapısını aldı${hitMade ? ' (pul kırıldı!)' : ''}!`;
+      return finalizeHumanOrBotPostMove(state, pIdx, player, text, plan.steps[0].die);
     }
 
     if (action.type === 'MOVE') {
@@ -313,34 +453,48 @@
       );
       if (!chosen) return { ok: false, error: 'Bu hamle mevcut zarlarla oynanamaz.' };
 
+      state.turnUndoStack.push({
+        board: cloneSnap(state.board),
+        remainingDice: state.remainingDice.slice(),
+        lastMove: state.lastMove
+      });
       state.board = applyStepToSnap(state.board, player.color, chosen);
       const dIdx = state.remainingDice.indexOf(chosen.die);
       if (dIdx !== -1) state.remainingDice.splice(dIdx, 1);
       state.playSeq += 1;
       state.lastMove = { from: chosen.from, to: chosen.to, color: player.color, hit: chosen.hit };
 
-      if (state.board.borneOff[player.color] >= 15) {
-        finishTavlaRound(state, pIdx);
-        return { ok: true, event: 'win' };
-      }
+      const text = chosen.hit ? `${player.name} pul kırdı!` : `${player.name} oynadı.`;
+      return finalizeHumanOrBotPostMove(state, pIdx, player, text, chosen.die);
+    }
 
-      const nextLegal = state.remainingDice.length > 0
-        ? getLegalFirstMoves(state.board, player.color, state.remainingDice)
-        : [];
-
-      if (nextLegal.length === 0) {
-        const blockedOut = state.remainingDice.length > 0;
-        state.remainingDice = [];
-        state.dice = [];
-        state.turnIndex = 1 - state.turnIndex;
-        state.phase = 'roll';
-        const nxt = state.players[state.turnIndex];
-        state.lastActionText = blockedOut
-          ? `${player.name} oynadı; kalan zar (${chosen.die}) için hamle kalmadı. Sıra ${nxt.name}'de.`
-          : `${player.name} hamlesini tamamladı. Sıra ${nxt.name}'de — zar at.`;
-      } else {
-        state.lastActionText = `${player.name} ${chosen.hit ? 'pul kırdı! ' : ''}(Kalan zar: ${state.remainingDice.join(', ')})`;
+    if (action.type === 'UNDO') {
+      if (state.phase !== 'move' && state.phase !== 'confirm') {
+        return { ok: false, error: 'Geri alınacak hamle yok.' };
       }
+      if (!state.turnUndoStack || state.turnUndoStack.length === 0) {
+        return { ok: false, error: 'Bu turda geri alınacak hamle kalmadı.' };
+      }
+      const snap = state.turnUndoStack.pop();
+      state.board = cloneSnap(snap.board);
+      state.remainingDice = snap.remainingDice.slice();
+      state.lastMove = snap.lastMove;
+      state.phase = 'move';
+      state.playSeq += 1;
+      state.lastActionText = `↩️ ${player.name} hamlesini geri aldı. (Kalan zar: ${state.remainingDice.join(', ')})`;
+      return { ok: true, event: 'tile' };
+    }
+
+    if (action.type === 'COMMIT_TURN') {
+      if (state.phase !== 'confirm') return { ok: false, error: 'Henüz tur tamamlanmadı.' };
+      state.remainingDice = [];
+      state.dice = [];
+      state.turnUndoStack = [];
+      state.turnIndex = 1 - state.turnIndex;
+      state.phase = 'roll';
+      state.playSeq += 1;
+      const nxt = state.players[state.turnIndex];
+      state.lastActionText = `${player.name} elini onayladı. Sıra ${nxt.name}'de — zar at.`;
       return { ok: true, event: 'tile' };
     }
 
@@ -353,6 +507,9 @@
     if (pIdx === -1 || pIdx !== state.turnIndex) return { ok: false };
     const bot = state.players[pIdx];
 
+    if (state.phase === 'confirm') {
+      return handleAction(state, botId, { type: 'COMMIT_TURN' });
+    }
     if (state.phase === 'roll') {
       return handleAction(state, botId, { type: 'ROLL' });
     }
@@ -399,6 +556,15 @@
     const legalMoves = (state.phase === 'move' && cur?.id === viewerId)
       ? getLegalFirstMoves(state.board, cur.color, state.remainingDice)
       : [];
+    const gateTargets = (state.phase === 'move' && cur?.id === viewerId)
+      ? getAutoGatePlans(state.board, cur.color, state.remainingDice).map((g) => ({
+          to: g.to,
+          dice: g.steps.map((s) => s.die),
+          stepCount: g.steps.length
+        }))
+      : [];
+    const canUndo = !!(cur?.id === viewerId && (state.phase === 'move' || state.phase === 'confirm') && state.turnUndoStack?.length > 0);
+    const canCommit = !!(cur?.id === viewerId && state.phase === 'confirm');
 
     return {
       gameId: 'tavla',
@@ -412,6 +578,9 @@
       remainingDice: state.remainingDice,
       lastRolledDice: state.lastRolledDice,
       legalMoves,
+      gateTargets,
+      canUndo,
+      canCommit,
       lastMove: state.lastMove,
       dealSeq: state.dealSeq,
       playSeq: state.playSeq,
@@ -435,7 +604,8 @@
     handleAction,
     runBotTurn,
     getView,
-    getLegalFirstMoves
+    getLegalFirstMoves,
+    getAutoGatePlans
   };
 
   if (typeof module !== 'undefined' && module.exports) {
