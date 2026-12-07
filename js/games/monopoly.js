@@ -173,6 +173,8 @@
       cashSeq: 0,
       tokenMove: null,
       lastCashFlow: null,
+      pendingTrade: null,
+      tradeCounter: 0,
       dealSeq: 0,
       playSeq: 0,
       lastActionText: '',
@@ -202,6 +204,8 @@
     state.cashSeq = 0;
     state.tokenMove = null;
     state.lastCashFlow = null;
+    state.pendingTrade = null;
+    state.tradeCounter = 0;
     state.winnerInfo = null;
 
     for (const p of state.players) {
@@ -413,6 +417,98 @@
     return res;
   }
 
+  function spaceHasGroupHouses(state, space) {
+    if (!space || space.type !== 'prop' || !space.group) return false;
+    return groupSpaces(space.group).some((s) => (state.propState[s.id]?.houses || 0) > 0);
+  }
+
+  function formatTradeSummary(state, trade) {
+    const offerNames = trade.offerPropIds.map((id) => BOARD_SPACES[id]?.name || `#${id}`);
+    const reqNames = trade.requestPropIds.map((id) => BOARD_SPACES[id]?.name || `#${id}`);
+    const leftParts = [...offerNames, ...(trade.offerCash > 0 ? [`${trade.offerCash}₺`] : [])];
+    const rightParts = [...reqNames, ...(trade.requestCash > 0 ? [`${trade.requestCash}₺`] : [])];
+    return `${leftParts.join(' + ') || '—'} ⇄ ${rightParts.join(' + ') || '—'}`;
+  }
+
+  function evaluateBotTrade(state, trade) {
+    const bot = state.players.find((p) => p.id === trade.toId);
+    const other = state.players.find((p) => p.id === trade.fromId);
+    if (!bot || !other || bot.bankrupt || other.bankrupt) return { accept: false, reason: 'Oyuncu uygun değil.' };
+    if (trade.requestCash > Math.max(0, bot.money)) return { accept: false, reason: 'Botun yeterli nakti yok.' };
+    if (bot.money + trade.offerCash - trade.requestCash < 0) return { accept: false, reason: 'Nakit eksiye düşüyor.' };
+
+    const afterOwnerOf = (sid) => {
+      if (trade.offerPropIds.includes(sid)) return bot.id;
+      if (trade.requestPropIds.includes(sid)) return other.id;
+      return state.propState[sid]?.ownerId || null;
+    };
+    const completeBefore = (pid, grp) => ownsFullColorGroup(state, pid, grp);
+    const completeAfter = (pid, grp) => {
+      const sp = groupSpaces(grp);
+      return sp.length > 0 && sp.every((s) => afterOwnerOf(s.id) === pid);
+    };
+    const baseVal = (sid) => {
+      const s = BOARD_SPACES[sid];
+      const ps = state.propState[sid];
+      if (!s || !s.price) return 0;
+      return ps?.mortgaged ? Math.round(s.price * 0.55) : s.price;
+    };
+
+    let botGain = trade.offerCash;
+    let botCost = trade.requestCash;
+
+    const botCheckedIn = new Set();
+    for (const sid of trade.offerPropIds) {
+      const s = BOARD_SPACES[sid];
+      botGain += baseVal(sid);
+      if (s.group && s.type === 'prop') {
+        const grp = groupSpaces(s.group);
+        const alreadyBot = grp.filter((g) => state.propState[g.id]?.ownerId === bot.id).length;
+        if (alreadyBot > 0) botGain += Math.round(s.price * 0.25);
+        if (!botCheckedIn.has(s.group) && !completeBefore(bot.id, s.group) && completeAfter(bot.id, s.group)) {
+          botCheckedIn.add(s.group);
+          botGain += Math.round(grp.reduce((sum, g) => sum + g.price, 0) * 0.45);
+        }
+      } else if (s.type === 'rail') {
+        const botRails = groupSpaces('rail').filter((g) => state.propState[g.id]?.ownerId === bot.id).length;
+        if (botRails >= 1) botGain += 45 * botRails;
+      } else if (s.type === 'util') {
+        const botUtils = groupSpaces('util').filter((g) => state.propState[g.id]?.ownerId === bot.id).length;
+        if (botUtils >= 1) botGain += 60;
+      }
+    }
+
+    const botBroken = new Set();
+    const otherCompleted = new Set();
+    for (const sid of trade.requestPropIds) {
+      const s = BOARD_SPACES[sid];
+      botCost += baseVal(sid);
+      if (s.group && s.type === 'prop') {
+        const grp = groupSpaces(s.group);
+        if (!botBroken.has(s.group) && completeBefore(bot.id, s.group) && !completeAfter(bot.id, s.group)) {
+          botBroken.add(s.group);
+          botCost += Math.round(grp.reduce((sum, g) => sum + g.price, 0) * 0.85);
+        }
+        if (!otherCompleted.has(s.group) && !completeBefore(other.id, s.group) && completeAfter(other.id, s.group)) {
+          otherCompleted.add(s.group);
+          const groupSum = grp.reduce((sum, g) => sum + g.price, 0);
+          botCost += Math.round(groupSum * 0.22);
+        }
+      } else if (s.type === 'rail') {
+        const otherRailsAfter = groupSpaces('rail').filter((g) => afterOwnerOf(g.id) === other.id).length;
+        if (otherRailsAfter >= 3) botCost += 60;
+      } else if (s.type === 'util') {
+        const otherUtilsAfter = groupSpaces('util').filter((g) => afterOwnerOf(g.id) === other.id).length;
+        if (otherUtilsAfter === 2) botCost += 75;
+      }
+    }
+
+    const diff = botGain - botCost;
+    if (diff >= -15) return { accept: true };
+    const needMore = Math.ceil(-diff / 10) * 10;
+    return { accept: false, reason: `Teklif düşük kaldı (~${needMore}₺ daha değerli olmalı)` };
+  }
+
   function executeAction(state, playerId, action) {
     if (!action || !action.type) return { ok: false, error: 'Geçersiz hamle.' };
 
@@ -425,8 +521,122 @@
     if (state.phase !== 'playing') return { ok: false, error: 'Oyun sona erdi.' };
 
     const pIdx = state.players.findIndex((p) => p.id === playerId);
-    if (pIdx === -1 || pIdx !== state.turnIndex) return { ok: false, error: 'Sıra sende değil!' };
+    if (pIdx === -1) return { ok: false, error: 'Oyuncu bulunamadı.' };
     const player = state.players[pIdx];
+    if (player.bankrupt) return { ok: false, error: 'İflas etmiş oyuncu işlem yapamaz.' };
+
+    // Trading actions (proposer/responder can negotiate cleanly without waiting for exact turnPhase)
+    if (action.type === 'PROPOSE_TRADE') {
+      if (state.pendingTrade) return { ok: false, error: 'Zaten bekleyen bir takas teklifi var.' };
+      const target = state.players.find((p) => p.id === action.targetId && !p.bankrupt);
+      if (!target || target.id === player.id) return { ok: false, error: 'Geçerli bir takas ortağı seçmelisin.' };
+
+      const offerPropIds = Array.from(new Set((action.offerPropIds || []).map(Number))).filter((n) => Number.isInteger(n));
+      const requestPropIds = Array.from(new Set((action.requestPropIds || []).map(Number))).filter((n) => Number.isInteger(n));
+      const offerCash = Math.max(0, Math.floor(Number(action.offerCash) || 0));
+      const requestCash = Math.max(0, Math.floor(Number(action.requestCash) || 0));
+
+      if (offerPropIds.length === 0 && offerCash === 0) {
+        return { ok: false, error: 'Teklif tarafında en az bir tapu veya nakit belirtmelisin.' };
+      }
+      if (requestPropIds.length === 0 && requestCash === 0) {
+        return { ok: false, error: 'Karşı taraftan en az bir tapu veya nakit istemelisin.' };
+      }
+      if (offerCash > Math.max(0, player.money)) {
+        return { ok: false, error: `Teklif ettiğin nakit (${offerCash}₺) mevcut parandan fazla.` };
+      }
+      if (requestCash > Math.max(0, target.money)) {
+        return { ok: false, error: `${target.name} şu an ${requestCash}₺ nakit ödeyemez.` };
+      }
+
+      for (const sid of offerPropIds) {
+        const s = BOARD_SPACES[sid];
+        if (!s || state.propState[sid]?.ownerId !== player.id) {
+          return { ok: false, error: 'Teklif edilen tapu sana ait değil.' };
+        }
+        if (spaceHasGroupHouses(state, s)) {
+          return { ok: false, error: `${s.name} grubunda ev/otel varken takas edilemez.` };
+        }
+      }
+      for (const sid of requestPropIds) {
+        const s = BOARD_SPACES[sid];
+        if (!s || state.propState[sid]?.ownerId !== target.id) {
+          return { ok: false, error: `${s ? s.name : 'Tapu'} artık ${target.name} mülkiyetinde değil.` };
+        }
+        if (spaceHasGroupHouses(state, s)) {
+          return { ok: false, error: `${s.name} grubunda ev/otel varken takas edilemez.` };
+        }
+      }
+
+      const trade = {
+        id: ++state.tradeCounter,
+        fromId: player.id,
+        toId: target.id,
+        offerPropIds,
+        requestPropIds,
+        offerCash,
+        requestCash
+      };
+      state.pendingTrade = trade;
+      state.playSeq += 1;
+      state.lastActionText = `🤝 ${player.name} → ${target.name} takas teklifi sundu: ${formatTradeSummary(state, trade)}`;
+      return { ok: true, event: 'tile' };
+    }
+
+    if (action.type === 'CANCEL_TRADE') {
+      if (!state.pendingTrade || state.pendingTrade.fromId !== player.id) {
+        return { ok: false, error: 'İptal edilecek sana ait bir teklif yok.' };
+      }
+      state.pendingTrade = null;
+      state.playSeq += 1;
+      state.lastActionText = `${player.name} takas teklifini geri çekti.`;
+      return { ok: true, event: 'tile' };
+    }
+
+    if (action.type === 'RESPOND_TRADE') {
+      const trade = state.pendingTrade;
+      if (!trade || trade.toId !== player.id) {
+        return { ok: false, error: 'Yanıtlanacak sana gelen bir teklif yok.' };
+      }
+      const fromPlayer = state.players.find((p) => p.id === trade.fromId);
+      state.pendingTrade = null;
+      state.playSeq += 1;
+
+      if (!action.accept) {
+        const reason = action.reason ? ` (${action.reason})` : '';
+        state.lastActionText = `❌ ${player.name}, ${fromPlayer?.name || 'oyuncunun'} takas teklifini reddetti${reason}.`;
+        return { ok: true, event: 'tile' };
+      }
+
+      if (!fromPlayer || fromPlayer.bankrupt) return { ok: false, error: 'Teklifi sunan oyuncu uygun değil.' };
+      if (trade.offerCash > Math.max(0, fromPlayer.money)) return { ok: false, error: `${fromPlayer.name} nakti artık yetersiz.` };
+      if (trade.requestCash > Math.max(0, player.money)) return { ok: false, error: 'Nakdin bu takas için yetersiz.' };
+      for (const sid of trade.offerPropIds) {
+        if (state.propState[sid]?.ownerId !== fromPlayer.id || spaceHasGroupHouses(state, BOARD_SPACES[sid])) {
+          return { ok: false, error: 'Teklif edilen mülk koşulları değiştiği için takas tamamlanamadı.' };
+        }
+      }
+      for (const sid of trade.requestPropIds) {
+        if (state.propState[sid]?.ownerId !== player.id || spaceHasGroupHouses(state, BOARD_SPACES[sid])) {
+          return { ok: false, error: 'İstenen mülk koşulları değiştiği için takas tamamlanamadı.' };
+        }
+      }
+
+      fromPlayer.money += (trade.requestCash - trade.offerCash);
+      player.money += (trade.offerCash - trade.requestCash);
+      for (const sid of trade.offerPropIds) state.propState[sid].ownerId = player.id;
+      for (const sid of trade.requestPropIds) state.propState[sid].ownerId = fromPlayer.id;
+
+      updateScores(state);
+      state.lastActionText = `🤝 TAKAS TAMAMLANDI! ${fromPlayer.name} & ${player.name}: ${formatTradeSummary(state, trade)}`;
+      return { ok: true, event: 'tile' };
+    }
+
+    if (pIdx !== state.turnIndex) return { ok: false, error: 'Sıra sende değil!' };
+
+    if (state.pendingTrade && ['ROLL', 'BUY', 'PASS_BUY', 'END_TURN'].includes(action.type)) {
+      return { ok: false, error: 'Önce bekleyen takas teklifini sonuçlandır.' };
+    }
 
     if (action.type === 'PAY_JAIL') {
       if (!player.inJail || state.turnPhase !== 'roll') return { ok: false, error: 'Kodes\'ten çıkma anı değil.' };
@@ -629,6 +839,9 @@
     }
 
     if (action.type === 'DECLARE_BANKRUPT') {
+      if (state.pendingTrade && (state.pendingTrade.fromId === player.id || state.pendingTrade.toId === player.id)) {
+        state.pendingTrade = null;
+      }
       player.bankrupt = true;
       player.money = 0;
       const creditor = player.owedToId ? state.players.find((p) => p.id === player.owedToId && !p.bankrupt) : null;
@@ -676,6 +889,10 @@
 
   function runBotTurn(state, botId) {
     if (state.phase !== 'playing') return { ok: false };
+    if (state.pendingTrade && state.pendingTrade.toId === botId) {
+      const decision = evaluateBotTrade(state, state.pendingTrade);
+      return handleAction(state, botId, { type: 'RESPOND_TRADE', accept: decision.accept, reason: decision.reason });
+    }
     const pIdx = state.players.findIndex((p) => p.id === botId);
     if (pIdx === -1 || pIdx !== state.turnIndex) return { ok: false };
     const bot = state.players[pIdx];
@@ -740,6 +957,7 @@
       diceSeq: state.diceSeq,
       tokenMove: state.tokenMove,
       lastCashFlow: state.lastCashFlow,
+      pendingTrade: state.pendingTrade,
       dealSeq: state.dealSeq,
       playSeq: state.playSeq,
       lastActionText: state.lastActionText,
@@ -770,7 +988,9 @@
     runBotTurn,
     getView,
     ownsFullColorGroup,
-    calculateRent
+    calculateRent,
+    spaceHasGroupHouses,
+    evaluateBotTrade
   };
 
   if (typeof module !== 'undefined' && module.exports) {

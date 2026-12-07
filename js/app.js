@@ -80,6 +80,7 @@
       tavlaSelectedFrom: null,
       unoPendingWildCardId: null,
       monopolySelectedSpaceId: null,
+      monoTradeDraft: null,
       lastMonoDiceSeq: 0,
       lastMonoMoveSeq: 0,
       lastMonoCashSeq: 0,
@@ -371,6 +372,7 @@
     state.ui.tavlaSelectedFrom = null;
     state.ui.unoPendingWildCardId = null;
     state.ui.monopolySelectedSpaceId = null;
+    state.ui.monoTradeDraft = null;
     state.ui.lastMonoDiceSeq = 0;
     state.ui.lastMonoMoveSeq = 0;
     state.ui.lastMonoCashSeq = 0;
@@ -664,6 +666,23 @@
     }
 
     if (gs.phase === 'round_over' || gs.phase === 'match_over') return;
+
+    // Monopoly pending trade handling: bot replies cleanly, or pause bots while human decides
+    if (gs.gameId === 'monopoly' && gs.pendingTrade) {
+      const target = gs.players.find((p) => p.id === gs.pendingTrade.toId);
+      if (target && target.isBot) {
+        state.botTimer = setTimeout(() => {
+          if (epoch !== state.timerEpoch || !state.hostRoom?.gameState) return;
+          const res = engine.runBotTurn(gs, target.id);
+          if (res && res.ok) {
+            playEventSound(res.event);
+            hostSyncAll();
+            scheduleHostAutomation();
+          }
+        }, 680);
+      }
+      return;
+    }
 
     const cur = gs.players[gs.turnIndex];
     if (cur && cur.isBot) {
@@ -1469,15 +1488,20 @@
       if (gameChanged) {
         state.ui.chessFlipped = null;
         state.ui.monopolySelectedSpaceId = null;
+        state.ui.monoTradeDraft = null;
         state.ui.lastMonoDiceSeq = 0;
         state.ui.lastMonoMoveSeq = 0;
         state.ui.lastMonoCashSeq = 0;
+      }
+      if (view.gameId !== 'monopoly' || view.phase !== 'playing' || view.pendingTrade) {
+        state.ui.monoTradeDraft = null;
       }
       if (state.ui.animateDeal) {
         state.ui.chessSelected = null;
         state.ui.chessPromoPending = null;
         state.ui.tavlaSelectedFrom = null;
         state.ui.unoPendingWildCardId = null;
+        state.ui.monoTradeDraft = null;
         if (view.gameId === 'monopoly') {
           state.ui.lastMonoDiceSeq = view.diceSeq || 0;
           state.ui.lastMonoMoveSeq = view.tokenMove?.seq || 0;
@@ -2007,6 +2031,68 @@
         if (act === 'mono-pass-buy') { dispatchAction({ type: 'PASS_BUY' }); return; }
         if (act === 'mono-end-turn') { dispatchAction({ type: 'END_TURN' }); return; }
         if (act === 'mono-bankrupt') { dispatchAction({ type: 'DECLARE_BANKRUPT' }); return; }
+        if (act === 'mono-open-trade') {
+          const rivals = view.players.filter((p) => p.id !== state.selfId && !p.bankrupt);
+          if (rivals.length === 0) return;
+          const selId = state.ui.monopolySelectedSpaceId;
+          const selOwnerId = selId != null ? view.propState[selId]?.ownerId : null;
+          const partner = rivals.find((r) => r.id === selOwnerId)
+            || rivals.find((r) => view.spaces.some((s) => view.propState[s.id]?.ownerId === r.id))
+            || rivals[0];
+          const selSpace = selId != null ? view.spaces[selId] : null;
+          const hasHouses = selSpace && selSpace.group && selSpace.type === 'prop'
+            && view.spaces.some((sp) => sp.group === selSpace.group && (view.propState[sp.id]?.houses || 0) > 0);
+          state.ui.monoTradeDraft = {
+            open: true,
+            targetId: partner.id,
+            offerPropIds: [],
+            requestPropIds: (selSpace && selOwnerId === partner.id && !hasHouses) ? [selSpace.id] : [],
+            offerCash: 0,
+            requestCash: 0
+          };
+          renderActiveGame();
+          return;
+        }
+        if (act === 'mono-trade-close') {
+          state.ui.monoTradeDraft = null;
+          renderActiveGame();
+          return;
+        }
+        if (act === 'mono-trade-send') {
+          const d = state.ui.monoTradeDraft;
+          if (!d || !d.open) return;
+          const offerCash = Math.max(0, Math.floor(Number(d.offerCash) || 0));
+          const requestCash = Math.max(0, Math.floor(Number(d.requestCash) || 0));
+          if (d.offerPropIds.length === 0 && offerCash === 0) {
+            showToast('Teklif tarafında en az bir tapu veya nakit girmelisin.', 'error');
+            return;
+          }
+          if (d.requestPropIds.length === 0 && requestCash === 0) {
+            showToast('Karşı taraftan en az bir tapu veya nakit istemelisin.', 'error');
+            return;
+          }
+          dispatchAction({
+            type: 'PROPOSE_TRADE',
+            targetId: d.targetId,
+            offerPropIds: d.offerPropIds.slice(),
+            requestPropIds: d.requestPropIds.slice(),
+            offerCash,
+            requestCash
+          });
+          return;
+        }
+        if (act === 'mono-trade-cancel') {
+          dispatchAction({ type: 'CANCEL_TRADE' });
+          return;
+        }
+        if (act === 'mono-trade-accept') {
+          dispatchAction({ type: 'RESPOND_TRADE', accept: true });
+          return;
+        }
+        if (act === 'mono-trade-reject') {
+          dispatchAction({ type: 'RESPOND_TRADE', accept: false });
+          return;
+        }
       }
 
       // Blackjack & Poker Specific Selectors
@@ -2116,7 +2202,65 @@
         return;
       }
 
-      // Monopoly Property Actions & Board Space Inspector
+      // Monopoly Property Actions, Trading Controls & Board Space Inspector
+      const monoTradeOpenEl = e.target.closest('[data-mono-trade-open]');
+      if (monoTradeOpenEl && view.gameId === 'monopoly') {
+        const targetId = monoTradeOpenEl.dataset.monoTradeOpen;
+        const spaceId = monoTradeOpenEl.dataset.tradeSpace != null ? Number(monoTradeOpenEl.dataset.tradeSpace) : null;
+        const sp = spaceId != null ? view.spaces[spaceId] : null;
+        const hasHouses = sp && sp.group && sp.type === 'prop'
+          && view.spaces.some((x) => x.group === sp.group && (view.propState[x.id]?.houses || 0) > 0);
+        if (sp && hasHouses) {
+          showToast(`${sp.name} grubunda ev/otel kurulu olduğu için şu an takas edilemez.`, 'error');
+          return;
+        }
+        state.ui.monoTradeDraft = {
+          open: true,
+          targetId,
+          offerPropIds: [],
+          requestPropIds: (sp && view.propState[sp.id]?.ownerId === targetId) ? [sp.id] : [],
+          offerCash: 0,
+          requestCash: 0
+        };
+        Sound.tile();
+        renderActiveGame();
+        return;
+      }
+      const monoTradePartnerEl = e.target.closest('[data-mono-trade-partner]');
+      if (monoTradePartnerEl && state.ui.monoTradeDraft?.open) {
+        state.ui.monoTradeDraft.targetId = monoTradePartnerEl.dataset.monoTradePartner;
+        state.ui.monoTradeDraft.requestPropIds = [];
+        state.ui.monoTradeDraft.requestCash = 0;
+        renderActiveGame();
+        return;
+      }
+      const monoTradePropEl = e.target.closest('[data-mono-trade-prop]');
+      if (monoTradePropEl && state.ui.monoTradeDraft?.open && !monoTradePropEl.disabled) {
+        const [side, sidStr] = monoTradePropEl.dataset.monoTradeProp.split(':');
+        const sid = Number(sidStr);
+        const list = side === 'offer' ? state.ui.monoTradeDraft.offerPropIds : state.ui.monoTradeDraft.requestPropIds;
+        const idx = list.indexOf(sid);
+        if (idx !== -1) list.splice(idx, 1);
+        else list.push(sid);
+        Sound.tile();
+        renderActiveGame();
+        return;
+      }
+      const monoCashAddEl = e.target.closest('[data-mono-cash-add]');
+      if (monoCashAddEl && state.ui.monoTradeDraft?.open) {
+        const [side, amtStr] = monoCashAddEl.dataset.monoCashAdd.split(':');
+        const amt = Number(amtStr);
+        const meP = view.players.find((p) => p.id === state.selfId);
+        const partnerP = view.players.find((p) => p.id === state.ui.monoTradeDraft.targetId);
+        const maxVal = Math.max(0, side === 'offer' ? (meP?.money || 0) : (partnerP?.money || 0));
+        if (side === 'offer') {
+          state.ui.monoTradeDraft.offerCash = amt === 0 ? 0 : Math.min(maxVal, (Number(state.ui.monoTradeDraft.offerCash) || 0) + amt);
+        } else {
+          state.ui.monoTradeDraft.requestCash = amt === 0 ? 0 : Math.min(maxVal, (Number(state.ui.monoTradeDraft.requestCash) || 0) + amt);
+        }
+        renderActiveGame();
+        return;
+      }
       const monoActBtn = e.target.closest('[data-mono-act]');
       if (monoActBtn && view.gameId === 'monopoly') {
         dispatchAction({ type: monoActBtn.dataset.monoAct, spaceId: Number(monoActBtn.dataset.spaceId) });
@@ -2351,6 +2495,37 @@
     felt.addEventListener('change', (e) => {
       if (e.target.id === 'blof-rank-select') {
         state.ui.blofRank = e.target.value;
+      }
+    });
+
+    // Live cash typing in Monopoly Trade Modal without stealing input focus
+    felt.addEventListener('input', (e) => {
+      const cashInput = e.target.closest('[data-mono-trade-cash]');
+      if (!cashInput || !state.ui.monoTradeDraft?.open || !state.gameView) return;
+      const side = cashInput.dataset.monoTradeCash;
+      const view = state.gameView;
+      const d = state.ui.monoTradeDraft;
+      const meP = view.players.find((p) => p.id === state.selfId);
+      const partnerP = view.players.find((p) => p.id === d.targetId);
+      const maxVal = Math.max(0, side === 'offer' ? (meP?.money || 0) : (partnerP?.money || 0));
+      let val = Math.max(0, Math.floor(Number(cashInput.value) || 0));
+      if (val > maxVal) {
+        val = maxVal;
+        cashInput.value = String(val);
+      }
+      if (side === 'offer') d.offerCash = val;
+      else d.requestCash = val;
+
+      const sumEl = document.getElementById('mono-trade-live-summary');
+      if (sumEl) {
+        const leftNames = d.offerPropIds.map((id) => view.spaces[id]?.name).filter(Boolean);
+        const rightNames = d.requestPropIds.map((id) => view.spaces[id]?.name).filter(Boolean);
+        const sLeft = [...leftNames, ...(d.offerCash > 0 ? [`${d.offerCash}₺`] : [])].join(' + ') || 'Seçim yok';
+        const sRight = [...rightNames, ...(d.requestCash > 0 ? [`${d.requestCash}₺`] : [])].join(' + ') || 'Seçim yok';
+        const leftSpan = sumEl.querySelector('.sum-left');
+        const rightSpan = sumEl.querySelector('.sum-right');
+        if (leftSpan) leftSpan.textContent = sLeft;
+        if (rightSpan) rightSpan.textContent = sRight;
       }
     });
   }

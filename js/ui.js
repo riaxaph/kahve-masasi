@@ -211,6 +211,7 @@
         <li>Zar atıp tahta etrafında ilerle; Başlangıç karesinden her geçişte <strong>+200₺</strong> alırsın.</li>
         <li>Sahipsiz semtleri, istasyonları ve idareleri satın al; rakipler gelince kira tahsil et.</li>
         <li>Aynı renk grubunun tamamını alınca merkezdeki tapu yönetiminden <strong>Ev 🏠 / Otel 🏨</strong> kurabilirsin.</li>
+        <li>Eksik tapunu tamamlamak için <strong>🤝 Takas / Satın Alma Teklifi</strong> ile nakit veya mülk takası yapabilirsin (ev kurulu gruplar takas edilemez).</li>
       </ul>`
   };
 
@@ -1645,10 +1646,28 @@
       deedBodyHtml = `<div style="padding:8px 0;font-size:0.78rem;color:#475569;text-align:center;">${selSpace.amount ? `Vergi Tutarı: ${selSpace.amount}₺` : 'Özel Tahta Karesi'}</div>`;
     }
 
+    const rivals = view.players.filter((p) => p.id !== me.id && !p.bankrupt);
+    const groupHasHouses = (space) => {
+      if (!space || space.type !== 'prop' || !space.group) return false;
+      return view.spaces.some((sp) => sp.group === space.group && (view.propState[sp.id]?.houses || 0) > 0);
+    };
+    const wouldCompleteColorGroup = (ownerId, candidateSpace, selectedReqIds = []) => {
+      if (!candidateSpace || candidateSpace.type !== 'prop' || !candidateSpace.group) return false;
+      const grp = view.spaces.filter((sp) => sp.group === candidateSpace.group);
+      const alreadyAll = grp.every((sp) => view.propState[sp.id]?.ownerId === ownerId);
+      if (alreadyAll) return false;
+      return grp.every((sp) => (
+        sp.id === candidateSpace.id ||
+        view.propState[sp.id]?.ownerId === ownerId ||
+        selectedReqIds.includes(sp.id)
+      ));
+    };
+
     const walletsRailHtml = view.players.map((p) => {
       const bills = decomposeMonopolyBills(p.bankrupt ? 0 : p.money);
       const isCur = p.id === view.turnPlayerId;
       const ownedCount = view.spaces.filter((s) => view.propState[s.id]?.ownerId === p.id).length;
+      const canOfferTo = p.id !== me.id && !p.bankrupt && !me.bankrupt && view.phase === 'playing' && !view.pendingTrade;
       return `
         <div class="mono-wallet-card ${isCur ? 'turn' : ''} ${p.bankrupt ? 'bankrupt' : ''}"
              data-mono-wallet="${escapeHtml(p.id)}" style="border-left:5px solid ${p.tokenColor}">
@@ -1660,7 +1679,10 @@
                 <small class="mbc-pos">${escapeHtml(view.spaces[p.pos]?.name || view.spaces[p.pos]?.short || '')} · ${ownedCount} tapu</small>
               </div>
             </div>
-            <strong class="mbc-cash">${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
+            <div class="mwc-right">
+              <strong class="mbc-cash">${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
+              ${canOfferTo ? `<button class="btn-trade-pill" data-mono-trade-open="${escapeHtml(p.id)}" title="${escapeHtml(p.name)} ile takas / satın alma teklifi yap">🤝 Takas</button>` : ''}
+            </div>
           </div>
           <div class="mwc-bills-fan">
             ${bills.length > 0
@@ -1669,6 +1691,189 @@
           </div>
         </div>`;
     }).join('');
+
+    // Build incoming / outgoing pending trade panel OR trade draft modal HTML
+    let tradeOverlayHtml = '';
+    let pendingBannerHtml = '';
+    const renderTradePropChip = (sid) => {
+      const s = view.spaces[sid];
+      if (!s) return '';
+      const ps = view.propState[sid] || {};
+      const col = MONO_COLORS[s.group] || s.color || '#64748b';
+      return `<span class="mt-deal-chip"><i style="background:${col}"></i>${escapeHtml(s.name)}${ps.mortgaged ? ' <small>(İPOT)</small>' : ''}</span>`;
+    };
+
+    if (view.pendingTrade) {
+      const tr = view.pendingTrade;
+      const fromP = playerById.get(tr.fromId);
+      const toP = playerById.get(tr.toId);
+      const leftChips = [...tr.offerPropIds.map(renderTradePropChip), ...(tr.offerCash > 0 ? [`<span class="mt-deal-cash">+${tr.offerCash}₺</span>`] : [])].join('');
+      const rightChips = [...tr.requestPropIds.map(renderTradePropChip), ...(tr.requestCash > 0 ? [`<span class="mt-deal-cash">+${tr.requestCash}₺</span>`] : [])].join('');
+
+      if (tr.toId === me.id && fromP) {
+        tradeOverlayHtml = `
+          <div class="mono-trade-overlay" role="dialog" aria-label="Gelen Takas Teklifi">
+            <div class="mono-trade-modal incoming">
+              <div class="mt-head">
+                <div>
+                  <span class="mt-kicker">GELEN TAKAS TEKLİFİ</span>
+                  <h3>${fromP.token} ${escapeHtml(fromP.name)} sana teklif gönderdi</h3>
+                </div>
+              </div>
+              <div class="mt-incoming-grid">
+                <div class="mt-incoming-side gain">
+                  <h4>Alacakların (${escapeHtml(fromP.name)} verir)</h4>
+                  <div class="mt-deal-list">${leftChips || '<em>Yok</em>'}</div>
+                </div>
+                <div class="mt-swap-arrow">⇄</div>
+                <div class="mt-incoming-side give">
+                  <h4>Vereceklerin (Sen verirsin)</h4>
+                  <div class="mt-deal-list">${rightChips || '<em>Yok</em>'}</div>
+                </div>
+              </div>
+              <div class="mt-footer-actions">
+                <button class="btn-primary" data-action="mono-trade-accept">✅ Takası Kabul Et</button>
+                <button class="btn-danger" data-action="mono-trade-reject">❌ Reddet</button>
+              </div>
+            </div>
+          </div>`;
+      } else {
+        const summaryNames = [
+          ...tr.offerPropIds.map((id) => view.spaces[id]?.name),
+          ...(tr.offerCash > 0 ? [`${tr.offerCash}₺`] : [])
+        ].filter(Boolean).join(' + ') || '—';
+        const reqNames = [
+          ...tr.requestPropIds.map((id) => view.spaces[id]?.name),
+          ...(tr.requestCash > 0 ? [`${tr.requestCash}₺`] : [])
+        ].filter(Boolean).join(' + ') || '—';
+        pendingBannerHtml = `
+          <div class="mono-pending-trade-bar">
+            <span>⏳ <strong>${escapeHtml(fromP?.name || '')} → ${escapeHtml(toP?.name || '')}</strong>: ${escapeHtml(summaryNames)} ⇄ ${escapeHtml(reqNames)}</span>
+            ${tr.fromId === me.id ? `<button class="btn-danger btn-sm" data-action="mono-trade-cancel">Geri Çek</button>` : ''}
+          </div>`;
+      }
+    } else if (uiState.monoTradeDraft?.open && view.phase === 'playing' && !me.bankrupt && rivals.length > 0) {
+      const draft = uiState.monoTradeDraft;
+      const partner = rivals.find((r) => r.id === draft.targetId) || rivals[0];
+      const partnerProps = view.spaces.filter((s) => view.propState[s.id]?.ownerId === partner.id);
+      const myMaxCash = Math.max(0, me.money);
+      const partnerMaxCash = Math.max(0, partner.money);
+      const offerCash = Math.min(myMaxCash, Math.max(0, Number(draft.offerCash) || 0));
+      const requestCash = Math.min(partnerMaxCash, Math.max(0, Number(draft.requestCash) || 0));
+
+      const offerPropNames = draft.offerPropIds.map((id) => view.spaces[id]?.name).filter(Boolean);
+      const reqPropNames = draft.requestPropIds.map((id) => view.spaces[id]?.name).filter(Boolean);
+      const summaryLeft = [...offerPropNames, ...(offerCash > 0 ? [`${offerCash}₺`] : [])].join(' + ') || 'Seçim yok';
+      const summaryRight = [...reqPropNames, ...(requestCash > 0 ? [`${requestCash}₺`] : [])].join(' + ') || 'Seçim yok';
+
+      const renderSelectableProp = (s, side, selectedIds, ownerId) => {
+        const ps = view.propState[s.id] || {};
+        const col = MONO_COLORS[s.group] || s.color || '#64748b';
+        const locked = groupHasHouses(s);
+        const checked = selectedIds.includes(s.id);
+        const completesMe = side === 'request' && wouldCompleteColorGroup(me.id, s, selectedIds);
+        return `
+          <button class="mt-prop-item ${checked ? 'selected' : ''} ${locked ? 'locked' : ''}"
+                  ${locked ? 'disabled' : ''}
+                  data-mono-trade-prop="${side}:${s.id}"
+                  title="${locked ? 'Grupta ev/otel olduğu için takas edilemez' : escapeHtml(s.name)}">
+            <span class="mt-prop-band" style="background:${col}"></span>
+            <span class="mt-prop-info">
+              <strong>${escapeHtml(s.name)}</strong>
+              <small>${s.price}₺${ps.mortgaged ? ' · İpotekli' : ''}${locked ? ' · Ev var!' : ''}</small>
+            </span>
+            ${completesMe ? '<span class="mt-set-badge">★ Set Tamamlar!</span>' : ''}
+            <span class="mt-check-box">${locked ? '🔒' : (checked ? '✓' : '+')}</span>
+          </button>`;
+      };
+
+      tradeOverlayHtml = `
+        <div class="mono-trade-overlay" role="dialog" aria-label="Takas ve Satın Alma Teklifi">
+          <div class="mono-trade-modal">
+            <div class="mt-head">
+              <div>
+                <span class="mt-kicker">MONOPOLY MÜLKİYET TAKASI</span>
+                <h3>🤝 Takas veya Satın Alma Teklifi Oluştur</h3>
+              </div>
+              <button class="btn-icon" data-action="mono-trade-close" title="Kapat">✕</button>
+            </div>
+
+            <div class="mt-partner-tabs">
+              ${rivals.map((r) => {
+                const cnt = view.spaces.filter((s) => view.propState[s.id]?.ownerId === r.id).length;
+                return `
+                  <button class="mt-partner-tab ${r.id === partner.id ? 'active' : ''}"
+                          data-mono-trade-partner="${escapeHtml(r.id)}"
+                          style="border-bottom-color:${r.tokenColor}">
+                    <span>${r.token} <strong>${escapeHtml(r.name)}</strong></span>
+                    <small>${r.money}₺ · ${cnt} tapu</small>
+                  </button>`;
+              }).join('')}
+            </div>
+
+            <div class="mt-columns">
+              <div class="mt-col offer-col">
+                <div class="mt-col-head">
+                  <span>${me.token} <strong>Senin Verdiklerin</strong></span>
+                  <small>Bakiye: ${me.money}₺</small>
+                </div>
+                <div class="mt-cash-box">
+                  <label>Nakit Teklif Et (₺)</label>
+                  <div class="mt-cash-row">
+                    <input type="number" class="mt-cash-input" data-mono-trade-cash="offer" min="0" max="${myMaxCash}" step="10" value="${offerCash}" />
+                    <button class="mt-chip-btn" data-mono-cash-add="offer:50">+50</button>
+                    <button class="mt-chip-btn" data-mono-cash-add="offer:100">+100</button>
+                    <button class="mt-chip-btn" data-mono-cash-add="offer:250">+250</button>
+                    <button class="mt-chip-btn reset" data-mono-cash-add="offer:0">0₺</button>
+                  </div>
+                </div>
+                <div class="mt-props-list">
+                  ${myProps.length > 0
+                    ? myProps.map((s) => renderSelectableProp(s, 'offer', draft.offerPropIds, me.id)).join('')
+                    : '<div class="mt-empty-props">Verebileceğin tapun yok (sadece nakitle de teklif yapabilirsin).</div>'}
+                </div>
+              </div>
+
+              <div class="mt-col req-col">
+                <div class="mt-col-head">
+                  <span>${partner.token} <strong>${escapeHtml(partner.name)}'den İstediklerin</strong></span>
+                  <small>Bakiye: ${partner.money}₺</small>
+                </div>
+                <div class="mt-cash-box">
+                  <label>Nakit İste (₺)</label>
+                  <div class="mt-cash-row">
+                    <input type="number" class="mt-cash-input" data-mono-trade-cash="request" min="0" max="${partnerMaxCash}" step="10" value="${requestCash}" />
+                    <button class="mt-chip-btn" data-mono-cash-add="request:50">+50</button>
+                    <button class="mt-chip-btn" data-mono-cash-add="request:100">+100</button>
+                    <button class="mt-chip-btn" data-mono-cash-add="request:250">+250</button>
+                    <button class="mt-chip-btn reset" data-mono-cash-add="request:0">0₺</button>
+                  </div>
+                </div>
+                <div class="mt-props-list">
+                  ${partnerProps.length > 0
+                    ? partnerProps.map((s) => renderSelectableProp(s, 'request', draft.requestPropIds, partner.id)).join('')
+                    : `<div class="mt-empty-props">${escapeHtml(partner.name)} henüz hiç tapuya sahip değil.</div>`}
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-summary-bar">
+              <div class="mt-summary-text" id="mono-trade-live-summary">
+                <strong>Özet:</strong> <span class="sum-left">${escapeHtml(summaryLeft)}</span> ⇄ <span class="sum-right">${escapeHtml(summaryRight)}</span>
+              </div>
+              <div class="mt-tip">💡 ${partner.isBot ? 'Botlar, renk setini tamamlayacak kritik arsalar için liste fiyatının üzerinde (~1.5x+) teklif bekler.' : 'Kabul edildiğinde tapular ve nakit anında el değiştirir.'}</div>
+            </div>
+
+            <div class="mt-footer-actions">
+              <button class="btn-primary" data-action="mono-trade-send">📨 Teklifi Gönder</button>
+              <button class="btn-secondary" data-action="mono-trade-close">Vazgeç</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    const canOpenTradeBtn = view.phase === 'playing' && !me.bankrupt && rivals.length > 0 && !view.pendingTrade;
+    const canOfferSelectedOwner = selOwner && selOwner.id !== me.id && !selOwner.bankrupt && canOpenTradeBtn;
 
     const centerHtml = `
       <div class="mono-stage">
@@ -1702,6 +1907,7 @@
         <div class="mono-console">
           <div class="mono-status-box">
             <div class="mono-action-banner">${escapeHtml(view.lastActionText)}</div>
+            ${pendingBannerHtml}
             <div class="mono-controls-row">
               ${isMyTurn && view.turnPhase === 'roll' ? `
                 ${me.inJail && me.money >= 50 ? `<button class="btn-secondary btn-sm" data-action="mono-pay-jail">💳 50₺ Çık</button>` : ''}
@@ -1717,6 +1923,7 @@
                   ? `<button class="btn-primary btn-sm" data-action="mono-end-turn">✅ Sırayı Bitir</button>`
                   : `<button class="btn-danger btn-sm" data-action="mono-bankrupt">🏳️ İflas Et (${me.money}₺)</button>`}
               ` : ''}
+              ${canOpenTradeBtn ? `<button class="btn-secondary btn-sm" data-action="mono-open-trade">🤝 Takas</button>` : ''}
             </div>
           </div>
 
@@ -1737,6 +1944,10 @@
                   ${isPropType ? `<button class="btn-gold btn-sm" data-mono-act="BUILD_HOUSE" data-space-id="${selSpace.id}">🏠 Ev Kur</button>` : ''}
                   ${isPropType && selPs.houses > 0 ? `<button class="btn-secondary btn-sm" data-mono-act="SELL_HOUSE" data-space-id="${selSpace.id}">🔨 Ev Sat</button>` : ''}
                   ${!selPs.mortgaged ? `<button class="btn-secondary btn-sm" data-mono-act="MORTGAGE" data-space-id="${selSpace.id}">🏦 İpotek</button>` : `<button class="btn-gold btn-sm" data-mono-act="UNMORTGAGE" data-space-id="${selSpace.id}">✅ Kaldır</button>`}
+                </div>` : ''}
+              ${canOfferSelectedOwner ? `
+                <div class="mono-insp-actions">
+                  <button class="btn-gold btn-sm" data-mono-trade-open="${escapeHtml(selOwner.id)}" data-trade-space="${selSpace.id}">🤝 ${escapeHtml(selOwner.name)}'e Satın Alma / Takas Teklif Et</button>
                 </div>` : ''}
             </div>
           </div>
@@ -1776,6 +1987,7 @@
               </div>
             </div>` : ''}
         </div>
+        ${tradeOverlayHtml}
       </div>`;
 
     return { opponentsHtml: '', centerHtml, playerHtml: '' };
