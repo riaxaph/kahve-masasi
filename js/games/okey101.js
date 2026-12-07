@@ -371,16 +371,28 @@
       byNum.get(n.number).push(n);
     }
 
-    // Helper: cartesian up to copy count (at most 2 copies per tile in 106 deck)
+    // Helper: cartesian up to copy count, bounded so duplicate-heavy runs don't blow up to 2^13
     function pickRunTileCombos(bucketsList, idx, acc, out) {
+      if (idx === 0 && bucketsList.some((b) => b.length > 1)) {
+        // Ensure mirrored all-second-copy choice is always included alongside primary [0...] combos
+        out.push(bucketsList.map((b) => b[b.length - 1]));
+      }
+      if (out.length >= 10) return;
       if (idx === bucketsList.length) {
         out.push(acc.slice());
         return;
       }
-      for (const item of bucketsList[idx]) {
-        acc.push(item);
+      const bucket = bucketsList[idx];
+      if (bucket.length === 1) {
+        acc.push(bucket[0]);
         pickRunTileCombos(bucketsList, idx + 1, acc, out);
         acc.pop();
+      } else {
+        for (let bi = 0; bi < bucket.length && out.length < 10; bi++) {
+          acc.push(bucket[bi]);
+          pickRunTileCombos(bucketsList, idx + 1, acc, out);
+          acc.pop();
+        }
       }
     }
 
@@ -472,9 +484,16 @@
     return { unique, wilds, normals };
   }
 
+  const openPlanCache = new Map();
+
   function findBestOpenPlan(hand, okeySpec, reserveCount = 1) {
     if (!hand || hand.length <= reserveCount) {
       return { groups: [], totalPoints: 0, pairGroups: [], pairCount: 0 };
+    }
+
+    const cacheKey = `${okeySpec.color}:${okeySpec.number}:${reserveCount}|${hand.map((t) => t.id).sort().join(',')}`;
+    if (openPlanCache.has(cacheKey)) {
+      return openPlanCache.get(cacheKey);
     }
 
     const { unique, wilds, normals } = generateAllCandidates(hand, okeySpec);
@@ -488,19 +507,18 @@
       return { ...c, mask, len: c.ids.length };
     });
 
-    // Anchor search on unused tiles or candidate list with strong pruning so 22 tiles solve completely < 5ms
+    // Anchor search with strong pruning so 22 tiles solve in < 2ms
     let bestScore = 0;
     let bestChosen = [];
     let steps = 0;
     const nCands = candMasks.length;
 
-    // Compute suffix max point per tile if every remaining tile contributed top possible average (~13)
     function search(idx, usedMask, usedCount, chosen, score) {
       if (score > bestScore) {
         bestScore = score;
         bestChosen = chosen.slice();
       }
-      if (++steps > 45000 || idx >= nCands || usedCount >= maxTilesAllowed) return;
+      if (++steps > 15000 || idx >= nCands || usedCount >= maxTilesAllowed) return;
       const maxRemTiles = maxTilesAllowed - usedCount;
       // Tight upper bound: remaining usable tiles * 13 max value
       if (score + maxRemTiles * 13 <= bestScore) return;
@@ -512,7 +530,7 @@
         chosen.push(c);
         search(i + 1, usedMask | c.mask, usedCount + c.len, chosen, score + c.points);
         chosen.pop();
-        if (steps > 45000) break;
+        if (steps > 15000) break;
       }
     }
 
@@ -546,12 +564,15 @@
       pairGroups.pop();
     }
 
-    return {
+    const result = {
       groups: bestChosen.map((c) => c.tiles),
       totalPoints: bestScore,
       pairGroups,
       pairCount: pairGroups.length
     };
+    if (openPlanCache.size >= 64) openPlanCache.clear();
+    openPlanCache.set(cacheKey, result);
+    return result;
   }
 
   function tableHasOpenedPairs(state) {
@@ -599,6 +620,10 @@
     }
 
     if (cands.length === 0) return null;
+    let coverableMask = 0;
+    for (let i = 0; i < cands.length; i++) coverableMask |= cands[i].mask;
+    if ((coverableMask & fullMask) !== fullMask) return null;
+
     let solution = null;
     let steps = 0;
     function exactCover(idx, usedMask, chosen) {

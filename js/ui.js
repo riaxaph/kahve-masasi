@@ -972,7 +972,7 @@
               selected: !uiState.okey101MeldMode && uiState.selectedOkeyTileId === tile.id,
               draggable: !uiState.okey101MeldMode,
               extraClass: extra,
-              style: tile && animateDeal ? `--deal-delay:${slotIdx * 16}ms` : ''
+              style: tile && animateDeal ? `--deal-delay:${Math.min(slotIdx % 14, 8) * 10}ms` : ''
             }) : ''}
           </div>`;
       }
@@ -2412,7 +2412,7 @@
           let style = '';
           if (tile && animateDeal) {
             extra = 'anim-deal';
-            style = `--deal-delay:${slotIdx * 20}ms`;
+            style = `--deal-delay:${Math.min(slotIdx % 14, 8) * 10}ms`;
           }
           cells += `
             <div class="istaka-slot" data-rack-slot="${slotIdx}">
