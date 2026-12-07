@@ -7,7 +7,7 @@
 
   const DEFAULT_OPTIONS = {
     okey: { startPoints: 20 },
-    okey101: { openThreshold: 101, totalRounds: 5 },
+    okey101: { openThreshold: 101, totalRounds: 5, gameMode: 'klasik', penaltyMode: 'standart' },
     pisti: { targetScore: 101, teamMode: 'solo' },
     batak: { mode: 'ihale', totalRounds: 5 },
     blof: {},
@@ -778,6 +778,49 @@
     if (!me?.hand) return;
 
     const newSlots = new Array(28).fill(null);
+    if (view.gameId === 'okey101') {
+      const org = Games.okey101.organizeHand(me.hand, view.okeySpec, mode === 'runs' ? 'runs' : 'sets');
+      const groupCount = org.groups.reduce((s, g) => s + g.length, 0);
+      let remTiles = groupCount + org.leftovers.length;
+      let cursor = 0;
+
+      for (const grp of org.groups) {
+        if (cursor < 14 && cursor + grp.length > 14 && (28 - 14) >= remTiles) {
+          cursor = 14;
+        }
+        for (const t of grp) {
+          if (cursor < 28) {
+            newSlots[cursor++] = t.id;
+            remTiles -= 1;
+          }
+        }
+        // Leave 1 empty gap between distinct melds when slots permit
+        if (cursor < 28 && cursor !== 14 && (28 - (cursor + 1)) >= remTiles) {
+          cursor += 1;
+        }
+      }
+
+      if (cursor < 14 && (28 - 14) >= org.leftovers.length) {
+        cursor = 14;
+      }
+      for (const t of org.leftovers) {
+        while (cursor < 28 && newSlots[cursor] !== null) cursor++;
+        if (cursor < 28) newSlots[cursor++] = t.id;
+        else {
+          const fallback = newSlots.findIndex((x) => x === null);
+          if (fallback !== -1) newSlots[fallback] = t.id;
+        }
+      }
+      for (const t of me.hand) {
+        if (!newSlots.includes(t.id)) {
+          const fallback = newSlots.findIndex((x) => x === null);
+          if (fallback !== -1) newSlots[fallback] = t.id;
+        }
+      }
+      state.ui.okeyRackSlots = newSlots;
+      return;
+    }
+
     if (mode === 'runs') {
       const org = Games.okey.organizeHandByRuns(me.hand, view.okeySpec);
       let cursor = 0;
@@ -1279,8 +1322,8 @@
           html: UI.renderMonoBillHtml(pickDenom(Math.abs(payer.delta)), 1),
           fromRect,
           toRect,
-          itemWidth: 54,
-          itemHeight: 28,
+          itemWidth: 88,
+          itemHeight: 44,
           fadeOut: true,
           duration: 460
         });
@@ -1292,8 +1335,8 @@
             html: UI.renderMonoBillHtml(pickDenom(Math.abs(d.delta)), 1),
             fromRect: d.delta > 0 ? bankRect : wRect,
             toRect: d.delta > 0 ? wRect : bankRect,
-            itemWidth: 54,
-            itemHeight: 28,
+            itemWidth: 88,
+            itemHeight: 44,
             fadeOut: true,
             duration: 420,
             delay: idx * 70
@@ -1860,10 +1903,56 @@
           renderActiveGame();
           return;
         }
+        if (act === 'okey101-open-rack') {
+          const me = view.players.find((p) => p.id === state.selfId);
+          if (!me?.hand) return;
+          const tileById = new Map(me.hand.map((t) => [t.id, t]));
+          const analysis = UI.analyzeRackGroupsFor101(state.ui.okeyRackSlots, tileById, view.okeySpec);
+          const openBar = view.currentOpenBar || view.openThreshold || 101;
+          const minPairs = view.minPairBar || 5;
+
+          let mode = 'series';
+          let groups = [];
+          if (me.opened) {
+            mode = me.openedMode || 'series';
+            groups = (mode === 'pairs' ? analysis.validPairs : analysis.validSeries).map((g) => g.ids);
+          } else if (analysis.seriesTotal >= openBar) {
+            mode = 'series';
+            groups = analysis.validSeries.map((g) => g.ids);
+          } else if (analysis.pairCount >= minPairs) {
+            mode = 'pairs';
+            groups = analysis.validPairs.map((g) => g.ids);
+          } else {
+            showToast(`Istakadaki geçerli seriler ${analysis.seriesTotal}p (${analysis.pairCount} çift). Açmak için ${openBar}p veya ${minPairs} çift gerekir!`);
+            return;
+          }
+
+          if (groups.length === 0) {
+            showToast('Istakada açılacak geçerli bir seri (en az 3 taş) veya çift bulunamadı.');
+            return;
+          }
+          state.ui.okey101MeldMode = false;
+          state.ui.okey101PickIds = [];
+          state.ui.okey101StagedGroups = [];
+          dispatchAction({ type: 'OPEN_MELDS', mode, groups });
+          return;
+        }
+        if (act === 'okey101-return-left') {
+          state.ui.okey101MeldMode = false;
+          state.ui.okey101PickIds = [];
+          state.ui.okey101StagedGroups = [];
+          state.ui.selectedOkeyTileId = null;
+          dispatchAction({ type: 'RETURN_LEFT_DISCARD' });
+          return;
+        }
         if (act === 'okey101-commit-melds') {
           const groups = state.ui.okey101StagedGroups.map((g) => g.slice());
           if (state.ui.okey101PickIds.length >= 2) {
             groups.push(state.ui.okey101PickIds.slice());
+          }
+          if (groups.length === 0) {
+            showToast('Önce açmak istediğin taşları seç.');
+            return;
           }
           state.ui.okey101MeldMode = false;
           state.ui.okey101PickIds = [];

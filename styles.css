@@ -2131,6 +2131,66 @@ button:disabled {
   background: rgba(52, 211, 153, 0.14);
   cursor: pointer;
 }
+.okey101-meld-group.can-steal-okey {
+  border-color: #facc15;
+  background: rgba(250, 204, 21, 0.16);
+  box-shadow: 0 0 12px rgba(250, 204, 21, 0.35);
+  cursor: pointer;
+}
+.steal-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #111827;
+  background: #facc15;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.add-pill {
+  font-size: 0.64rem;
+  font-weight: 800;
+  color: #022c22;
+  background: #34d399;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+.rack-101-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-bottom: 4px;
+  font-size: 0.72rem;
+}
+.rack-grp-ok {
+  background: rgba(16, 185, 129, 0.22);
+  color: #a7f3d0;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.rack-grp-err {
+  background: rgba(239, 68, 68, 0.2);
+  color: #fca5a5;
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 700;
+}
+.rack-sum-pill {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fef08a;
+  border: 1px solid rgba(250, 204, 21, 0.45);
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 800;
+}
+.rack-sum-pill.ok {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #4ade80;
+}
 .meld-owner-tag {
   font-size: 0.65rem;
   color: var(--gold);
@@ -2710,12 +2770,12 @@ button:disabled {
 /* ==== Original Classic Monopoly Board, Side Wallets & Title Deed Console ==== */
 .mono-stage {
   display: grid;
-  grid-template-columns: 256px minmax(0, 790px) 318px;
-  gap: 14px;
+  grid-template-columns: 318px minmax(0, 770px) 338px;
+  gap: 15px;
   align-items: start;
   justify-content: center;
   width: 100%;
-  max-width: 1460px;
+  max-width: 1520px;
   margin: 0 auto;
 }
 .mono-wallets-rail {
@@ -2749,15 +2809,15 @@ button:disabled {
 .mwc-bills-fan {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  padding: 4px;
-  background: rgba(0, 0, 0, 0.28);
-  border-radius: 8px;
-  min-height: 36px;
+  gap: 8px;
+  padding: 9px 7px 6px;
+  background: rgba(0, 0, 0, 0.3);
+  border-radius: 10px;
+  min-height: 60px;
   align-items: center;
 }
 .mwc-empty {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   color: var(--text-muted);
   margin: 0 auto;
 }
@@ -2765,26 +2825,26 @@ button:disabled {
 /* Colorful Monopoly Paper Banknotes */
 .mono-bill {
   position: relative;
-  width: 54px;
-  height: 28px;
-  border-radius: 4px;
-  border: 1.5px solid #1e293b;
+  width: 90px;
+  height: 45px;
+  border-radius: 6px;
+  border: 2px solid #1e293b;
   display: flex;
   align-items: center;
   justify-content: center;
   font-family: var(--font-mono);
   font-weight: 900;
   color: #111827;
-  box-shadow: 1px 2px 4px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.48);
   user-select: none;
   flex-shrink: 0;
 }
 .mono-bill::after {
   content: '';
   position: absolute;
-  inset: 2px;
-  border: 1px dashed rgba(15, 23, 42, 0.42);
-  border-radius: 2px;
+  inset: 3px;
+  border: 1px dashed rgba(15, 23, 42, 0.38);
+  border-radius: 3px;
   pointer-events: none;
 }
 .mono-bill.bill-500 { background: linear-gradient(135deg, #fdba74, #f97316); border-color: #9a3412; }
@@ -2797,28 +2857,31 @@ button:disabled {
 
 .mbill-val {
   position: absolute;
-  font-size: 0.48rem;
-  font-weight: 900;
+  font-size: 0.54rem;
+  font-weight: 800;
+  opacity: 0.85;
   line-height: 1;
 }
-.mbill-val.tl { top: 3px; left: 4px; }
-.mbill-val.br { bottom: 3px; right: 4px; }
+.mbill-val.tl { top: 4px; left: 5px; }
+.mbill-val.br { bottom: 4px; right: 5px; }
 .mbill-center {
-  font-size: 0.62rem;
-  letter-spacing: -0.3px;
-  background: rgba(255, 255, 255, 0.48);
-  padding: 1px 4px;
+  font-size: 0.94rem;
+  letter-spacing: -0.4px;
+  background: rgba(255, 255, 255, 0.58);
+  padding: 2px 8px;
   border-radius: 999px;
+  border: 1px solid rgba(15, 23, 42, 0.2);
 }
 .mbill-qty {
   position: absolute;
-  top: -5px;
-  right: -5px;
+  top: -7px;
+  right: -7px;
   background: #0f172a;
   color: #fde047;
-  border: 1px solid #facc15;
-  font-size: 0.56rem;
-  padding: 0 4px;
+  border: 1.5px solid #facc15;
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 1px 6px;
   border-radius: 999px;
   line-height: 1.25;
   z-index: 2;
@@ -3350,34 +3413,97 @@ button:disabled {
   border-color: #92400e;
 }
 
-.mono-my-deeds {
+.mono-my-deeds-wrap {
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 8px;
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.mono-deeds-heading {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--gold);
+  letter-spacing: 0.3px;
+}
+.mono-my-deeds {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(94px, 1fr));
+  gap: 7px;
+}
+.deed-card-mini {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+  background: #fefce8;
+  color: #0f172a;
+  border: 2px solid #334155;
+  border-radius: 6px;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36);
+  cursor: pointer;
+  text-align: center;
+  transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+.deed-card-mini:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.deed-card-mini.active {
+  border-color: #facc15;
+  box-shadow: 0 0 0 2px #facc15, 0 6px 16px rgba(250, 204, 21, 0.35);
+  transform: translateY(-2px);
+}
+.deed-card-mini.mortgaged {
+  opacity: 0.72;
+  filter: grayscale(0.45);
+}
+.dcm-band {
+  width: 100%;
+  padding: 3px 4px;
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.7px;
+  border-bottom: 1.5px solid #1e293b;
+  text-transform: uppercase;
+}
+.dcm-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
   gap: 4px;
-  flex-wrap: wrap;
-  justify-content: center;
+  padding: 6px 4px;
+  min-height: 46px;
+  width: 100%;
+  border: 1px solid rgba(15, 23, 42, 0.14);
 }
-.deed-chip {
-  background: #fffdf7;
-  color: #111827;
-  font-size: 0.66rem;
+.dcm-name {
+  font-size: 0.69rem;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #0f172a;
+  word-break: break-word;
+}
+.dcm-foot {
+  font-size: 0.61rem;
   font-weight: 700;
-  padding: 3px 7px;
+  color: #475569;
+  background: rgba(15, 23, 42, 0.06);
+  padding: 1px 5px;
   border-radius: 4px;
-  border: 1px solid #334155;
-}
-.deed-chip.active {
-  outline: 2px solid var(--gold);
-  background: #fef9c3;
 }
 
 @media (max-width: 1260px) {
   .mono-stage {
-    grid-template-columns: minmax(0, 740px) 300px;
+    grid-template-columns: minmax(0, 740px) 320px;
   }
   .mono-wallets-rail {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
     width: 100%;
   }
 }

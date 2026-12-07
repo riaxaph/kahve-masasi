@@ -124,13 +124,13 @@
         <li><strong>Çifte Bitme:</strong> 7 adet birebir aynı taş çiftiyle de bitebilirsin (rakiplerden 4 puan düşer).</li>
       </ul>`,
     okey101: `
-      <h4>101 Okey Kuralları</h4>
+      <h4>Resmi 101 Okey Kuralları</h4>
       <ul>
-        <li>4 kişiyle başlangıç oyuncusu 22, diğerleri 21 taşla başlar.</li>
-        <li><strong>El Açma:</strong> Sıra sende ve taşını çektikten sonra en az <strong>101 puan</strong> değerinde seri/per grupları (veya en az <strong>5 çift</strong>) seçip masaya açabilirsin.</li>
-        <li>İstersen <em>Grup Seç</em> ile kendi gruplarını oluşturup açabilir veya <em>Oto Aç</em> butonuyla elindeki en yüksek uyumu tek tıkla indirebilirsin.</li>
-        <li><strong>İşleme:</strong> Elini açtıktan sonra ıstakandan 1 taş seçip masada açık bir per/seriye tıklayarak taş işleyebilirsin.</li>
-        <li>El bitince açamayanlara +202 ceza, elinde taş kalanlara taş toplamı yazılır; en düşük puan kazanır!</li>
+        <li>4 kişiyle ilk oyuncu 22, diğerleri 21 taş alır. <strong>12-13-1</strong> serisi 101'de geçersizdir (1 yalnızca 1-2-3'te kullanılır).</li>
+        <li><strong>El Açma:</strong> En az <strong>101 puan</strong> (Katlamalıda son baraj üstü) seri/per veya en az <strong>5 çift</strong> açabilirsin. Hatalı açılışta taşlar geri döner (+101 ceza).</li>
+        <li><strong>Yandan Alma:</strong> Soldan taş alırsan o tur el açıp o taşı kullanmak zorundasın; kullanamazsan <em>Geri Koy</em> diyebilirsin (Standart modda +101 ceza).</li>
+        <li><strong>İşleme &amp; Okey Alma (Çalma):</strong> Elini açtıktan sonra ıstakandan 1 taş seçip masadaki perlere tıkla. Yerdeki <strong>Okey (★)</strong> yerine geçen gerçek taşı tıklarsan <strong>Okey doğrudan ıstakana gelir!</strong></li>
+        <li><strong>Cezalar:</strong> Okey veya masaya işler taş atmak +101 ceza; açamadan biterse +202 (+404 okey/elden/çift); elde kalan Okey +101 ceza sayılır. En düşük puan kazanır!</li>
       </ul>`,
     pisti: `
       <h4>Pişti Kuralları</h4>
@@ -363,9 +363,25 @@
     if (gameId === 'okey101') {
       const ot = options.openThreshold || 101;
       const rounds = options.totalRounds || 5;
+      const gm = options.gameMode || 'klasik';
+      const pm = options.penaltyMode || 'standart';
       return `
         <div class="option-item">
-          <span>Açılış Limiti:</span>
+          <span>Oyun Türü:</span>
+          <select data-opt="gameMode" ${dis}>
+            <option value="klasik" ${gm === 'klasik' ? 'selected' : ''}>Klasik 101 (Sabit)</option>
+            <option value="katlamali" ${gm === 'katlamali' ? 'selected' : ''}>Katlamalı 101 (Artan Baraj)</option>
+          </select>
+        </div>
+        <div class="option-item">
+          <span>Cezalar:</span>
+          <select data-opt="penaltyMode" ${dis}>
+            <option value="standart" ${pm === 'standart' ? 'selected' : ''}>Resmi Cezalar (+101)</option>
+            <option value="relaxed" ${pm === 'relaxed' ? 'selected' : ''}>Rahat Mod (Cezasız)</option>
+          </select>
+        </div>
+        <div class="option-item">
+          <span>Başlangıç Limiti:</span>
           <select data-opt="openThreshold" ${dis}>
             <option value="81" ${ot === 81 ? 'selected' : ''}>81 Puan (Hızlı)</option>
             <option value="101" ${ot === 101 ? 'selected' : ''}>101 Puan (Klasik)</option>
@@ -524,11 +540,11 @@
       return `
         <h4><span>101 Puan (Düşük Kazanır)</span><span>${view.round}/${view.options.totalRounds}</span></h4>
         <table class="score-table">
-          <tr><th>Oyuncu</th><th class="num">Durum</th><th class="num">Puan</th></tr>
+          <tr><th>Oyuncu</th><th class="num">Durum / Ceza</th><th class="num">Puan</th></tr>
           ${view.players.map((p) => `
             <tr>
               <td>${escapeHtml(p.name)}</td>
-              <td class="num">${p.opened ? 'Açtı' : `${p.tileCount} taş`}</td>
+              <td class="num">${p.opened ? 'Açtı' : `${p.tileCount} taş`}${p.penaltyPts ? ` <small style="color:#fca5a5">(+${p.penaltyPts}c)</small>` : ''}</td>
               <td class="num"><strong>${p.score}</strong></td>
             </tr>`).join('')}
         </table>`;
@@ -715,41 +731,162 @@
     return html;
   }
 
+  function analyzeRackGroupsFor101(rackSlots, tileById, okeySpec) {
+    const engine = root.KM?.Games?.okey101;
+    const validSeries = [];
+    const validPairs = [];
+    const invalidNotes = [];
+    if (!engine) return { validSeries, validPairs, invalidNotes, seriesTotal: 0, pairCount: 0 };
+
+    const scanRow = (start, end) => {
+      let cur = [];
+      for (let i = start; i <= end; i++) {
+        const tid = rackSlots[i];
+        const t = tid ? tileById.get(tid) : null;
+        if (t) {
+          cur.push(t);
+        } else if (cur.length > 0) {
+          classify(cur);
+          cur = [];
+        }
+      }
+      if (cur.length > 0) classify(cur);
+    };
+
+    const classify = (tiles) => {
+      if (tiles.length === 1) return;
+      if (tiles.length === 2) {
+        const vp = engine.validateMeldGroup(tiles, okeySpec, 'pairs');
+        if (vp.valid) validPairs.push({ tiles, ids: tiles.map((x) => x.id), points: vp.points });
+        return;
+      }
+      const vs = engine.validateMeldGroup(tiles, okeySpec, 'series');
+      if (vs.valid) {
+        validSeries.push({ tiles, ids: tiles.map((x) => x.id), points: vs.points });
+      } else {
+        const split = engine.autoSplitSelectedTiles(tiles, okeySpec, 'series');
+        if (split) {
+          split.groups.forEach((g) => validSeries.push({ tiles: g.slots, ids: g.slots.map((x) => x.id), points: g.points }));
+        } else {
+          invalidNotes.push({ label: tiles.map((x) => x.isFake ? '★' : x.number).join('-'), reason: vs.reason });
+        }
+      }
+    };
+
+    scanRow(0, 13);
+    scanRow(14, 27);
+
+    const seriesTotal = validSeries.reduce((s, g) => s + g.points, 0);
+    return { validSeries, validPairs, invalidNotes, seriesTotal, pairCount: validPairs.length };
+  }
+
   function renderOkey101Parts(view, uiState, me, others, positions, isMyTurn, activeGame, animateDeal) {
     const opponentsHtml = renderOkeyCornerAndOpps(view, others, me, positions, isMyTurn, activeGame, 'okey-draw-discard', 'okey-finish');
+    const engine = root.KM?.Games?.okey101;
+    const rackSlots = uiState.okeyRackSlots || new Array(28).fill(null);
+    const tileById = new Map((me.hand || []).map((t) => [t.id, t]));
+    const selTile = uiState.selectedOkeyTileId ? tileById.get(uiState.selectedOkeyTileId) : null;
+    const openBar = view.currentOpenBar || view.options.openThreshold || 101;
+    const pairBar = view.minPairBar || 5;
+
     const canDraw = isMyTurn && view.phase === 'draw';
-    const canFinish = isMyTurn && view.phase === 'discard' && uiState.selectedOkeyTileId && me.hand?.length === 1;
-    const canAddToMeld = isMyTurn && view.phase === 'discard' && me.opened && !!uiState.selectedOkeyTileId && (me.hand?.length || 0) > 1;
+    const canFinish = isMyTurn && view.phase === 'discard' && !!selTile && me.hand?.length === 1;
+    const canInteractTable = isMyTurn && view.phase === 'discard' && me.opened && !!selTile;
+
+    const isOkeyWild = (t) => !!(t && !t.isFake && t.color === view.okeySpec.color && t.number === view.okeySpec.number);
 
     const meldsHtml = view.tableMelds.length > 0
       ? `<div class="okey101-melds-board">
-          ${view.tableMelds.map((m) => `
-            <div class="okey101-meld-group ${canAddToMeld && m.kind !== 'pair' ? 'can-add' : ''}"
-                 ${canAddToMeld && m.kind !== 'pair' ? `data-action="okey101-add-meld" data-meld-id="${escapeHtml(m.id)}" title="Seçili taşı bu pere işle"` : ''}>
-              <span class="meld-owner-tag">${escapeHtml(m.ownerName)}</span>
-              <div class="meld-tiles-row">
-                ${m.tiles.map((t) => renderOkeyTileHtml(t, view.okeySpec, { extraClass: 'meld-mini' })).join('')}
-              </div>
-            </div>`).join('')}
+          ${view.tableMelds.map((m) => {
+            const evalRes = canInteractTable && engine ? engine.evaluateTileOnMeld(m, selTile, view.okeySpec) : null;
+            const canSteal = evalRes && evalRes.action === 'steal_okey';
+            const canAdd = evalRes && evalRes.action === 'extend' && (me.hand?.length || 0) > 1;
+            const hasWildInside = m.tiles.some((t) => isOkeyWild(t));
+            const cls = [
+              'okey101-meld-group',
+              canSteal ? 'can-steal-okey' : (canAdd ? 'can-add' : ''),
+              hasWildInside ? 'has-wild-okey' : ''
+            ].filter(Boolean).join(' ');
+            const actionAttr = (canSteal || canAdd)
+              ? `data-action="okey101-add-meld" data-meld-id="${escapeHtml(m.id)}" title="${canSteal ? 'Elindeki gerçek taşı koyup masadaki Okey\'i ıstakana al!' : 'Seçili taşı bu pere işle'}"`
+              : '';
+            return `
+              <div class="${cls}" ${actionAttr}>
+                <span class="meld-owner-tag">
+                  ${escapeHtml(m.ownerName)}
+                  ${canSteal ? '<strong class="steal-pill">★ Okey Al</strong>' : (canAdd ? '<strong class="add-pill">+ İşle</strong>' : (hasWildInside ? '<small style="color:#fde047"> ★</small>' : ''))}
+                </span>
+                <div class="meld-tiles-row">
+                  ${m.tiles.map((t) => renderOkeyTileHtml(t, view.okeySpec, { extraClass: 'meld-mini' })).join('')}
+                </div>
+              </div>`;
+          }).join('')}
         </div>`
-      : `<div class="okey101-empty-melds">Henüz açılmış per yok (${view.options.openThreshold} puan seri/per veya 5 çift ile açılır).</div>`;
+      : `<div class="okey101-empty-melds">Henüz açılmış per yok (${openBar} puan seri/per veya ${pairBar} çift ile açılır).</div>`;
 
+    const rackAnalysis = analyzeRackGroupsFor101(rackSlots, tileById, view.okeySpec);
+    const totalHandTiles = (me.hand || []).length;
+    const rackUsedSeries = rackAnalysis.validSeries.reduce((s, g) => s + g.ids.length, 0);
+    const rackCanOpenSeries = isMyTurn && view.phase === 'discard' && rackAnalysis.validSeries.length > 0 &&
+      (me.opened ? me.openedMode === 'series' : rackAnalysis.seriesTotal >= openBar) &&
+      (totalHandTiles - rackUsedSeries >= 1);
+    const rackCanOpenPairs = isMyTurn && view.phase === 'discard' && rackAnalysis.validPairs.length > 0 &&
+      (me.opened ? me.openedMode === 'pairs' : rackAnalysis.pairCount >= pairBar) &&
+      (totalHandTiles - rackAnalysis.validPairs.length * 2 >= 1);
+
+    // Selected-tiles builder calculation
     let stagedTrayHtml = '';
     if (uiState.okey101MeldMode) {
-      const handMap = new Map((me.hand || []).map((t) => [t.id, t]));
-      const pickTiles = (uiState.okey101PickIds || []).map((id) => handMap.get(id)).filter(Boolean);
-      const staged = (uiState.okey101StagedGroups || []).map((grp) => grp.map((id) => handMap.get(id)).filter(Boolean)).filter((g) => g.length > 0);
+      const pickTiles = (uiState.okey101PickIds || []).map((id) => tileById.get(id)).filter(Boolean);
+      const stagedTilesList = (uiState.okey101StagedGroups || []).map((grp) => grp.map((id) => tileById.get(id)).filter(Boolean)).filter((g) => g.length > 0);
+      let liveTotalPts = 0;
+      let stagedPairCount = 0;
+      let allSelectedValid = true;
+      const modeHint = me.opened ? me.openedMode : (pickTiles.length === 2 && stagedTilesList.length === 0 ? 'pairs' : 'series');
+
+      const inspectBatch = (batch) => {
+        if (!engine || batch.length === 0) return;
+        const split = engine.autoSplitSelectedTiles(batch, view.okeySpec, modeHint);
+        if (split) {
+          liveTotalPts += split.points;
+          if (split.mode === 'pairs') stagedPairCount += split.groups.length;
+        } else {
+          allSelectedValid = false;
+        }
+      };
+      stagedTilesList.forEach(inspectBatch);
+      if (pickTiles.length > 0) inspectBatch(pickTiles);
+
+      const usedPickCount = stagedTilesList.reduce((s, g) => s + g.length, 0) + pickTiles.length;
+      const enoughLeft = totalHandTiles - usedPickCount >= 1;
+      const meetsBar = me.opened
+        ? (usedPickCount >= 2 && allSelectedValid && enoughLeft)
+        : ((modeHint === 'pairs' ? stagedPairCount >= pairBar : liveTotalPts >= openBar) && allSelectedValid && enoughLeft);
+
+      const sumText = modeHint === 'pairs'
+        ? `${stagedPairCount}/${pairBar} çift`
+        : `${liveTotalPts}/${openBar} puan`;
+
       stagedTrayHtml = `
         <div class="okey101-builder-bar">
           <div class="builder-row">
-            <span>Seçilen (${pickTiles.length} taş):</span>
-            <button class="btn-secondary btn-sm" data-action="okey101-stage-group" ${pickTiles.length >= 2 ? '' : 'disabled'}>➕ Gruba Ekle</button>
-            <button class="btn-gold btn-sm" data-action="okey101-commit-melds" ${staged.length + (pickTiles.length >= 2 ? 1 : 0) > 0 ? '' : 'disabled'}>🚀 Masaya Aç (${staged.length}${pickTiles.length >= 2 ? '+1' : ''} grup)</button>
+            <span>Seçilen (${usedPickCount} taş · <strong style="color:${meetsBar ? '#86efac' : '#fde047'}">${sumText}</strong>):</span>
+            <button class="btn-secondary btn-sm" data-action="okey101-stage-group" ${pickTiles.length >= 2 ? '' : 'disabled'}>➕ Ayrı Grup Yap</button>
+            <button class="btn-gold btn-sm" data-action="okey101-commit-melds" ${meetsBar ? '' : 'disabled'}>🚀 Masaya Aç</button>
             <button class="btn-ghost btn-sm" data-action="okey101-clear-build">Temizle</button>
           </div>
-          ${staged.length > 0 ? `<div class="staged-preview">${staged.map((g, idx) => `<span class="pod-badge">Grup ${idx + 1}: ${g.map((x) => x.isFake ? '★' : x.number).join('-')}</span>`).join('')}</div>` : ''}
+          ${!allSelectedValid && usedPickCount > 0 ? `<small style="color:#fca5a5;">Seçtiğin bazı taşlar geçerli 3'lü per/seri oluşturmuyor (12-13-1 geçersizdir).</small>` : ''}
+          ${!enoughLeft && usedPickCount > 0 ? `<small style="color:#fca5a5;">Son 1 taşı atmak için elinde bırakmalısın.</small>` : ''}
         </div>`;
     }
+
+    const rackPreviewBadges = (!me.opened || rackAnalysis.invalidNotes.length > 0)
+      ? `<div class="rack-101-status">
+          ${rackAnalysis.validSeries.map((g) => `<span class="rack-grp-ok">${g.tiles.map((t) => t.isFake ? '★' : t.number).join('-')} (${g.points}p)</span>`).join('')}
+          ${rackAnalysis.invalidNotes.map((inv) => `<span class="rack-grp-err" title="${escapeHtml(inv.reason)}">${escapeHtml(inv.label)} ✕</span>`).join('')}
+          ${rackAnalysis.validSeries.length > 0 ? `<span class="rack-sum-pill ${rackAnalysis.seriesTotal >= openBar ? 'ok' : ''}">Istaka: ${rackAnalysis.seriesTotal}/${openBar}p</span>` : ''}
+        </div>`
+      : '';
 
     const centerHtml = `
       <div class="status-banner">${escapeHtml(view.lastActionText)}</div>
@@ -775,10 +912,9 @@
         </div>
       </div>
       ${meldsHtml}
+      ${rackPreviewBadges}
       ${stagedTrayHtml}`;
 
-    const rackSlots = uiState.okeyRackSlots || new Array(28).fill(null);
-    const tileById = new Map((me.hand || []).map((t) => [t.id, t]));
     const pickSet = new Set(uiState.okey101PickIds || []);
     const stagedSet = new Set((uiState.okey101StagedGroups || []).flat());
     const renderRow = (offset) => {
@@ -806,10 +942,10 @@
     };
 
     const readyHint = !me.opened
-      ? `Hazır: ${view.myBestOpenPoints}/${view.options.openThreshold}p`
+      ? `Oto Max: ${view.myBestOpenPoints}/${openBar}p`
       : (me.openedMode === 'pairs' ? 'Çift Açık' : 'Seri Açık');
 
-    const autoBtnLabel = !me.opened && view.myPairCount >= 5 && view.myBestOpenPoints < view.options.openThreshold
+    const autoBtnLabel = !me.opened && view.myPairCount >= pairBar && view.myBestOpenPoints < openBar
       ? `⚡ Oto Aç (${view.myPairCount} Çift)`
       : `⚡ Oto Aç (${view.myBestOpenPoints}p)`;
 
@@ -819,10 +955,15 @@
           <button class="btn-secondary btn-sm" data-action="okey-sort-sets">🀙🀙 Per/Çift</button>
           <button class="btn-secondary btn-sm" data-action="okey-sort-runs">1·2·3 Seri</button>
           ${isMyTurn && view.phase === 'discard' ? `
+            ${(rackCanOpenSeries || rackCanOpenPairs) ? `
+              <button class="btn-primary btn-sm" data-action="okey101-open-rack">
+                🚀 Istakadan Aç (${rackCanOpenPairs ? `${rackAnalysis.pairCount} Çift` : `${rackAnalysis.seriesTotal}p`})
+              </button>` : ''}
             <button class="btn-gold btn-sm" data-action="okey101-auto-open">${autoBtnLabel}</button>
             <button class="btn-secondary btn-sm ${uiState.okey101MeldMode ? 'active-pill' : ''}" data-action="okey101-toggle-build">
-              ${uiState.okey101MeldMode ? '✓ Seçimi Kapat' : '🧩 Grup Kur'}
+              ${uiState.okey101MeldMode ? '✓ Seçimi Kapat' : '🧩 Seçerek Aç'}
             </button>
+            ${view.canReturnLeftDiscard ? `<button class="btn-danger btn-sm" data-action="okey101-return-left" title="Soldan aldığını geri koy (+101 ceza)">↩️ Geri Koy</button>` : ''}
           ` : ''}
         </div>
         ${renderSeatBadge(me, `<span class="pod-badge">${me.score}p</span><span>${readyHint}</span>`, isMyTurn && activeGame, '', true)}
@@ -1310,9 +1451,9 @@
   function renderMonoBillHtml(denom, count = 1, extraClass = '') {
     return `
       <div class="mono-bill bill-${denom} ${extraClass}" title="${count} × ${denom}₺">
-        <span class="mbill-val tl">${denom}₺</span>
-        <span class="mbill-center">M${denom}</span>
-        <span class="mbill-val br">${denom}₺</span>
+        <span class="mbill-val tl">${denom}</span>
+        <span class="mbill-center">${denom}₺</span>
+        <span class="mbill-val br">${denom}</span>
         ${count > 1 ? `<span class="mbill-qty">×${count}</span>` : ''}
       </div>`;
   }
@@ -1516,7 +1657,7 @@
               <span class="mbc-tok" style="background:${p.tokenColor}">${p.token}</span>
               <div>
                 <div class="mbc-name">${escapeHtml(p.name)}${p.id === me.id ? ' (Sen)' : ''} ${p.inJail ? '🔒' : ''}</div>
-                <small class="mbc-pos">${escapeHtml(view.spaces[p.pos]?.short || '')} · ${ownedCount} tapu</small>
+                <small class="mbc-pos">${escapeHtml(view.spaces[p.pos]?.name || view.spaces[p.pos]?.short || '')} · ${ownedCount} tapu</small>
               </div>
             </div>
             <strong class="mbc-cash">${p.bankrupt ? 'İFLAS' : `${p.money}₺`}</strong>
@@ -1601,8 +1742,38 @@
           </div>
 
           ${myProps.length > 0 ? `
-            <div class="mono-my-deeds">
-              ${myProps.map((s) => `<button class="deed-chip ${s.id === selSpace.id ? 'active' : ''}" style="border-top:4px solid ${MONO_COLORS[s.group] || '#64748b'}" data-mono-space="${s.id}">${escapeHtml(s.short)}</button>`).join('')}
+            <div class="mono-my-deeds-wrap">
+              <div class="mono-deeds-heading">📜 Tapularım (${myProps.length})</div>
+              <div class="mono-my-deeds">
+                ${myProps.map((s) => {
+                  const ps = view.propState[s.id] || {};
+                  const col = MONO_COLORS[s.group] || s.color || '#64748b';
+                  const isLight = s.group === 'yellow' || s.group === 'lightblue' || s.group === 'util';
+                  const bandTag = s.type === 'rail' ? '🚂 GAR' : (s.type === 'util' ? '💡 İDARE' : 'TAPU');
+                  let statusText = '';
+                  if (ps.mortgaged) {
+                    statusText = 'İPOTEK';
+                  } else if (s.type === 'prop') {
+                    const h = ps.houses || 0;
+                    const rentVal = (s.rent && s.rent[h]) || 0;
+                    statusText = h >= 5 ? `🏨 ${rentVal}₺` : (h > 0 ? `🏠×${h} · ${rentVal}₺` : `Kira ${rentVal}₺`);
+                  } else if (s.type === 'rail') {
+                    const railsOwned = view.spaces.filter((sp) => sp.type === 'rail' && view.propState[sp.id]?.ownerId === me.id && !view.propState[sp.id]?.mortgaged).length;
+                    statusText = `Kira ${25 * Math.pow(2, Math.max(0, railsOwned - 1))}₺`;
+                  } else {
+                    const utilsOwned = view.spaces.filter((sp) => sp.type === 'util' && view.propState[sp.id]?.ownerId === me.id && !view.propState[sp.id]?.mortgaged).length;
+                    statusText = utilsOwned >= 2 ? 'Zar×10₺' : 'Zar×4₺';
+                  }
+                  return `
+                    <button class="deed-card-mini ${s.id === selSpace.id ? 'active' : ''} ${ps.mortgaged ? 'mortgaged' : ''}" data-mono-space="${s.id}" title="${escapeHtml(s.name)}">
+                      <span class="dcm-band" style="background:${col};color:${isLight ? '#111827' : '#ffffff'}">${bandTag}</span>
+                      <span class="dcm-body">
+                        <strong class="dcm-name">${escapeHtml(s.name)}</strong>
+                        <small class="dcm-foot">${statusText}</small>
+                      </span>
+                    </button>`;
+                }).join('')}
+              </div>
             </div>` : ''}
         </div>
       </div>`;
@@ -2206,6 +2377,7 @@
     renderScoreboard,
     renderGameView,
     decomposeMonopolyBills,
-    renderMonoBillHtml
+    renderMonoBillHtml,
+    analyzeRackGroupsFor101
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
