@@ -1936,12 +1936,39 @@
           const openBar = view.currentOpenBar || view.openThreshold || 101;
           const minPairs = view.minPairBar || 5;
 
+          if (me.opened) {
+            const groups = [];
+            const usedIds = new Set();
+            if (me.openedMode === 'series') {
+              for (const g of analysis.validSeries) {
+                if (me.hand.length - usedIds.size - g.ids.length >= 1) {
+                  groups.push(g.ids);
+                  g.ids.forEach((id) => usedIds.add(id));
+                }
+              }
+            }
+            if (me.openedMode === 'pairs' || view.tableHasPairs) {
+              for (const g of analysis.validPairs) {
+                if (g.ids.every((id) => !usedIds.has(id)) && me.hand.length - usedIds.size - g.ids.length >= 1) {
+                  groups.push(g.ids);
+                  g.ids.forEach((id) => usedIds.add(id));
+                }
+              }
+            }
+            if (groups.length === 0) {
+              showToast('Istakada açılabilecek uygun yeni seri veya çift dizilişi yok (veya elinde atacak 1 taş kalmıyor).');
+              return;
+            }
+            state.ui.okey101MeldMode = false;
+            state.ui.okey101PickIds = [];
+            state.ui.okey101StagedGroups = [];
+            dispatchAction({ type: 'OPEN_MELDS', groups });
+            return;
+          }
+
           let mode = 'series';
           let groups = [];
-          if (me.opened) {
-            mode = me.openedMode || 'series';
-            groups = (mode === 'pairs' ? analysis.validPairs : analysis.validSeries).map((g) => g.ids);
-          } else if (analysis.seriesTotal >= openBar) {
+          if (analysis.seriesTotal >= openBar) {
             mode = 'series';
             groups = analysis.validSeries.map((g) => g.ids);
           } else if (analysis.pairCount >= minPairs) {

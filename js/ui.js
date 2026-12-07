@@ -128,6 +128,7 @@
       <ul>
         <li>4 kişiyle ilk oyuncu 22, diğerleri 21 taş alır. <strong>12-13-1</strong> serisi 101'de geçersizdir (1 yalnızca 1-2-3'te kullanılır).</li>
         <li><strong>El Açma:</strong> En az <strong>101 puan</strong> (Katlamalıda son baraj üstü) seri/per veya en az <strong>5 çift</strong> açabilirsin. Hatalı açılışta taşlar geri döner (+101 ceza).</li>
+        <li><strong>Çift Açma &amp; Çift Ekleme:</strong> Masada herhangi bir oyuncu çift açtıysa, elini açmış olan herkes (seri açanlar dahil) yere yeni çiftler indirebilir.</li>
         <li><strong>Yandan Alma:</strong> Soldan taş alırsan o tur el açıp o taşı kullanmak zorundasın; kullanamazsan <em>Geri Koy</em> diyebilirsin (Standart modda +101 ceza).</li>
         <li><strong>İşleme &amp; Okey Alma (Çalma):</strong> Elini açtıktan sonra ıstakandan 1 taş seçip masadaki perlere tıkla. Yerdeki <strong>Okey (★)</strong> yerine geçen gerçek taşı tıklarsan <strong>Okey doğrudan ıstakana gelir!</strong></li>
         <li><strong>Cezalar:</strong> Okey veya masaya işler taş atmak +101 ceza; açamadan biterse +202 (+404 okey/elden/çift); elde kalan Okey +101 ceza sayılır. En düşük puan kazanır!</li>
@@ -766,9 +767,12 @@
       if (vs.valid) {
         validSeries.push({ tiles, ids: tiles.map((x) => x.id), points: vs.points });
       } else {
-        const split = engine.autoSplitSelectedTiles(tiles, okeySpec, 'series');
+        const split = engine.autoSplitSelectedTiles(tiles, okeySpec, 'mixed');
         if (split) {
-          split.groups.forEach((g) => validSeries.push({ tiles: g.slots, ids: g.slots.map((x) => x.id), points: g.points }));
+          split.groups.forEach((g) => {
+            const targetList = g.kind === 'pair' ? validPairs : validSeries;
+            targetList.push({ tiles: g.slots, ids: g.slots.map((x) => x.id), points: g.points });
+          });
         } else {
           invalidNotes.push({ label: tiles.map((x) => x.isFake ? '★' : x.number).join('-'), reason: vs.reason });
         }
@@ -828,13 +832,33 @@
 
     const rackAnalysis = analyzeRackGroupsFor101(rackSlots, tileById, view.okeySpec);
     const totalHandTiles = (me.hand || []).length;
-    const rackUsedSeries = rackAnalysis.validSeries.reduce((s, g) => s + g.ids.length, 0);
-    const rackCanOpenSeries = isMyTurn && view.phase === 'discard' && rackAnalysis.validSeries.length > 0 &&
-      (me.opened ? me.openedMode === 'series' : rackAnalysis.seriesTotal >= openBar) &&
-      (totalHandTiles - rackUsedSeries >= 1);
-    const rackCanOpenPairs = isMyTurn && view.phase === 'discard' && rackAnalysis.validPairs.length > 0 &&
-      (me.opened ? me.openedMode === 'pairs' : rackAnalysis.pairCount >= pairBar) &&
-      (totalHandTiles - rackAnalysis.validPairs.length * 2 >= 1);
+    const tableHasPairs = !!view.tableHasPairs;
+    const allowSeriesRack = me.opened ? me.openedMode === 'series' : rackAnalysis.seriesTotal >= openBar;
+    const allowPairsRack = me.opened ? (me.openedMode === 'pairs' || tableHasPairs) : rackAnalysis.pairCount >= pairBar;
+    const rackChosenIds = new Set();
+    const rackChosenSeries = [];
+    const rackChosenPairs = [];
+    if (allowSeriesRack) {
+      for (const g of rackAnalysis.validSeries) {
+        if (totalHandTiles - rackChosenIds.size - g.ids.length >= 1) {
+          rackChosenSeries.push(g);
+          g.ids.forEach((id) => rackChosenIds.add(id));
+        }
+      }
+    }
+    if (allowPairsRack) {
+      for (const g of rackAnalysis.validPairs) {
+        if (g.ids.every((id) => !rackChosenIds.has(id)) && totalHandTiles - rackChosenIds.size - g.ids.length >= 1) {
+          rackChosenPairs.push(g);
+          g.ids.forEach((id) => rackChosenIds.add(id));
+        }
+      }
+    }
+    const rackCanOpen = isMyTurn && view.phase === 'discard' && (rackChosenSeries.length > 0 || rackChosenPairs.length > 0);
+    const rackOpenSeriesPts = rackChosenSeries.reduce((s, g) => s + g.points, 0);
+    const rackOpenBtnLabel = rackChosenSeries.length > 0 && rackChosenPairs.length > 0
+      ? `${rackOpenSeriesPts}p + ${rackChosenPairs.length} Çift`
+      : (rackChosenPairs.length > 0 ? `${rackChosenPairs.length} Çift` : `${rackOpenSeriesPts}p`);
 
     // Selected-tiles builder calculation
     let stagedTrayHtml = '';
@@ -843,15 +867,22 @@
       const stagedTilesList = (uiState.okey101StagedGroups || []).map((grp) => grp.map((id) => tileById.get(id)).filter(Boolean)).filter((g) => g.length > 0);
       let liveTotalPts = 0;
       let stagedPairCount = 0;
+      let stagedSeriesCount = 0;
       let allSelectedValid = true;
-      const modeHint = me.opened ? me.openedMode : (pickTiles.length === 2 && stagedTilesList.length === 0 ? 'pairs' : 'series');
+      const canSeriesPick = !me.opened || me.openedMode === 'series';
+      const canPairsPick = !me.opened || me.openedMode === 'pairs' || tableHasPairs;
+      const modeHint = me.opened
+        ? (canSeriesPick && canPairsPick ? 'mixed' : (canPairsPick ? 'pairs' : 'series'))
+        : (pickTiles.length === 2 && stagedTilesList.length === 0 ? 'pairs' : 'series');
 
       const inspectBatch = (batch) => {
         if (!engine || batch.length === 0) return;
         const split = engine.autoSplitSelectedTiles(batch, view.okeySpec, modeHint);
-        if (split) {
+        const allowed = split && (!me.opened || split.groups.every((g) => (g.kind === 'pair' ? canPairsPick : canSeriesPick)));
+        if (allowed) {
           liveTotalPts += split.points;
-          if (split.mode === 'pairs') stagedPairCount += split.groups.length;
+          stagedPairCount += split.groups.filter((g) => g.kind === 'pair').length;
+          stagedSeriesCount += split.groups.filter((g) => g.kind !== 'pair').length;
         } else {
           allSelectedValid = false;
         }
@@ -865,9 +896,11 @@
         ? (usedPickCount >= 2 && allSelectedValid && enoughLeft)
         : ((modeHint === 'pairs' ? stagedPairCount >= pairBar : liveTotalPts >= openBar) && allSelectedValid && enoughLeft);
 
-      const sumText = modeHint === 'pairs'
-        ? `${stagedPairCount}/${pairBar} çift`
-        : `${liveTotalPts}/${openBar} puan`;
+      const sumText = (me.opened && stagedPairCount > 0 && stagedSeriesCount > 0)
+        ? `${liveTotalPts}p + ${stagedPairCount} çift`
+        : (stagedPairCount > 0 && stagedSeriesCount === 0
+          ? `${stagedPairCount}${me.opened ? '' : `/${pairBar}`} çift`
+          : `${liveTotalPts}${me.opened ? 'p' : `/${openBar} puan`}`);
 
       stagedTrayHtml = `
         <div class="okey101-builder-bar">
@@ -877,16 +910,19 @@
             <button class="btn-gold btn-sm" data-action="okey101-commit-melds" ${meetsBar ? '' : 'disabled'}>🚀 Masaya Aç</button>
             <button class="btn-ghost btn-sm" data-action="okey101-clear-build">Temizle</button>
           </div>
-          ${!allSelectedValid && usedPickCount > 0 ? `<small style="color:#fca5a5;">Seçtiğin bazı taşlar geçerli 3'lü per/seri oluşturmuyor (12-13-1 geçersizdir).</small>` : ''}
+          ${!allSelectedValid && usedPickCount > 0 ? `<small style="color:#fca5a5;">Seçtiğin bazı taşlar geçerli bir per/seri${canPairsPick ? ' veya çift' : ''} oluşturmuyor (12-13-1 geçersizdir).</small>` : ''}
           ${!enoughLeft && usedPickCount > 0 ? `<small style="color:#fca5a5;">Son 1 taşı atmak için elinde bırakmalısın.</small>` : ''}
         </div>`;
     }
 
-    const rackPreviewBadges = (!me.opened || rackAnalysis.invalidNotes.length > 0)
+    const showPairBadges = !me.opened || me.openedMode === 'pairs' || tableHasPairs;
+    const rackPreviewBadges = (rackAnalysis.validSeries.length > 0 || (showPairBadges && rackAnalysis.validPairs.length > 0) || rackAnalysis.invalidNotes.length > 0)
       ? `<div class="rack-101-status">
           ${rackAnalysis.validSeries.map((g) => `<span class="rack-grp-ok">${g.tiles.map((t) => t.isFake ? '★' : t.number).join('-')} (${g.points}p)</span>`).join('')}
+          ${showPairBadges ? rackAnalysis.validPairs.map((g) => `<span class="rack-grp-ok">${g.tiles.map((t) => t.isFake ? '★' : t.number).join('-')} (Çift)</span>`).join('') : ''}
           ${rackAnalysis.invalidNotes.map((inv) => `<span class="rack-grp-err" title="${escapeHtml(inv.reason)}">${escapeHtml(inv.label)} ✕</span>`).join('')}
-          ${rackAnalysis.validSeries.length > 0 ? `<span class="rack-sum-pill ${rackAnalysis.seriesTotal >= openBar ? 'ok' : ''}">Istaka: ${rackAnalysis.seriesTotal}/${openBar}p</span>` : ''}
+          ${!me.opened && rackAnalysis.validSeries.length > 0 ? `<span class="rack-sum-pill ${rackAnalysis.seriesTotal >= openBar ? 'ok' : ''}">Istaka: ${rackAnalysis.seriesTotal}/${openBar}p</span>` : ''}
+          ${!me.opened && rackAnalysis.validPairs.length > 0 ? `<span class="rack-sum-pill ${rackAnalysis.pairCount >= pairBar ? 'ok' : ''}">${rackAnalysis.pairCount}/${pairBar} Çift</span>` : ''}
         </div>`
       : '';
 
@@ -945,11 +981,17 @@
 
     const readyHint = !me.opened
       ? `Oto Max: ${view.myBestOpenPoints}/${openBar}p`
-      : (me.openedMode === 'pairs' ? 'Çift Açık' : 'Seri Açık');
+      : (me.openedMode === 'pairs' ? 'Çift Açık' : (tableHasPairs ? 'Seri + Çift Açık' : 'Seri Açık'));
 
-    const autoBtnLabel = !me.opened && view.myPairCount >= pairBar && view.myBestOpenPoints < openBar
-      ? `⚡ Oto Aç (${view.myPairCount} Çift)`
-      : `⚡ Oto Aç (${view.myBestOpenPoints}p)`;
+    const autoBtnLabel = !me.opened
+      ? (view.myPairCount >= pairBar && view.myBestOpenPoints < openBar
+          ? `⚡ Oto Aç (${view.myPairCount} Çift)`
+          : `⚡ Oto Aç (${view.myBestOpenPoints}p)`)
+      : (me.openedMode === 'pairs'
+          ? `⚡ Oto Aç (${view.myPairCount} Çift)`
+          : (tableHasPairs && view.myPairCount > 0
+              ? (view.myBestOpenPoints > 0 ? `⚡ Oto Aç (${view.myBestOpenPoints}p + ${view.myPairCount} Çift)` : `⚡ Oto Aç (${view.myPairCount} Çift)`)
+              : `⚡ Oto Aç (${view.myBestOpenPoints}p)`));
 
     const playerHtml = `
       <div class="player-controls-bar">
@@ -957,9 +999,9 @@
           <button class="btn-secondary btn-sm" data-action="okey-sort-sets">🀙🀙 Per/Çift</button>
           <button class="btn-secondary btn-sm" data-action="okey-sort-runs">1·2·3 Seri</button>
           ${isMyTurn && view.phase === 'discard' ? `
-            ${(rackCanOpenSeries || rackCanOpenPairs) ? `
+            ${rackCanOpen ? `
               <button class="btn-primary btn-sm" data-action="okey101-open-rack">
-                🚀 Istakadan Aç (${rackCanOpenPairs ? `${rackAnalysis.pairCount} Çift` : `${rackAnalysis.seriesTotal}p`})
+                🚀 Istakadan Aç (${rackOpenBtnLabel})
               </button>` : ''}
             <button class="btn-gold btn-sm" data-action="okey101-auto-open">${autoBtnLabel}</button>
             <button class="btn-secondary btn-sm ${uiState.okey101MeldMode ? 'active-pill' : ''}" data-action="okey101-toggle-build">

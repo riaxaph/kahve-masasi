@@ -545,52 +545,78 @@
     };
   }
 
+  function tableHasOpenedPairs(state) {
+    return state.tableMelds.some((m) => m.kind === 'pair') || state.players.some((p) => p.openedMode === 'pairs');
+  }
+
   /**
    * Exact cover splitter: given a player-selected subset of tiles, splits it cleanly into
    * valid disjoint series/pair melds consuming ALL selected tiles if possible!
    */
   function autoSplitSelectedTiles(tiles, okeySpec, preferMode = 'series') {
     if (!tiles || tiles.length === 0) return null;
-    if (preferMode === 'pairs' || (tiles.length === 2)) {
+    if ((preferMode === 'pairs' || preferMode === 'mixed' || tiles.length === 2) && tiles.length === 2) {
       const directPair = validateMeldGroup(tiles, okeySpec, 'pairs');
       if (directPair.valid) return { mode: 'pairs', groups: [directPair], points: directPair.points };
     }
-    const directSeries = validateMeldGroup(tiles, okeySpec, 'series');
-    if (directSeries.valid) return { mode: 'series', groups: [directSeries], points: directSeries.points };
+    if (preferMode !== 'pairs') {
+      const directSeries = validateMeldGroup(tiles, okeySpec, 'series');
+      if (directSeries.valid) return { mode: 'series', groups: [directSeries], points: directSeries.points };
+    }
 
-    if (preferMode === 'series') {
+    const idToBit = new Map(tiles.map((t, i) => [t.id, i]));
+    const fullMask = (1 << tiles.length) - 1;
+    const cands = [];
+
+    if (preferMode !== 'pairs') {
       const { unique } = generateAllCandidates(tiles, okeySpec);
-      const idToBit = new Map(tiles.map((t, i) => [t.id, i]));
-      const fullMask = (1 << tiles.length) - 1;
-      const cands = unique.map((c) => {
+      for (const c of unique) {
         let mask = 0;
         for (const id of c.ids) mask |= (1 << idToBit.get(id));
-        return { ...c, mask };
-      });
-      let solution = null;
-      let steps = 0;
-      function exactCover(idx, usedMask, chosen) {
-        if (solution || ++steps > 15000) return;
-        if (usedMask === fullMask) {
-          solution = chosen.slice();
-          return;
-        }
-        for (let i = idx; i < cands.length; i++) {
-          if ((usedMask & cands[i].mask) === 0) {
-            chosen.push(cands[i]);
-            exactCover(i + 1, usedMask | cands[i].mask, chosen);
-            chosen.pop();
-            if (solution) return;
+        const v = validateMeldGroup(c.tiles, okeySpec, 'series');
+        if (v.valid) cands.push({ validated: v, mask });
+      }
+    }
+
+    if (preferMode === 'pairs' || preferMode === 'mixed') {
+      for (let i = 0; i < tiles.length; i++) {
+        for (let j = i + 1; j < tiles.length; j++) {
+          const vp = validateMeldGroup([tiles[i], tiles[j]], okeySpec, 'pairs');
+          if (vp.valid) {
+            cands.push({ validated: vp, mask: (1 << i) | (1 << j) });
           }
         }
       }
-      exactCover(0, 0, []);
-      if (solution) {
-        const groups = solution.map((c) => validateMeldGroup(c.tiles, okeySpec, 'series')).filter((v) => v.valid);
-        if (groups.length === solution.length) {
-          return { mode: 'series', groups, points: groups.reduce((s, g) => s + g.points, 0) };
+    }
+
+    if (cands.length === 0) return null;
+    let solution = null;
+    let steps = 0;
+    function exactCover(idx, usedMask, chosen) {
+      if (solution || ++steps > 18000) return;
+      if (usedMask === fullMask) {
+        solution = chosen.slice();
+        return;
+      }
+      for (let i = idx; i < cands.length; i++) {
+        if ((usedMask & cands[i].mask) === 0) {
+          chosen.push(cands[i]);
+          exactCover(i + 1, usedMask | cands[i].mask, chosen);
+          chosen.pop();
+          if (solution) return;
         }
       }
+    }
+    exactCover(0, 0, []);
+    if (solution) {
+      const groups = solution.map((c) => c.validated);
+      const hasPairs = groups.some((g) => g.kind === 'pair');
+      const hasSeries = groups.some((g) => g.kind !== 'pair');
+      return {
+        mode: hasPairs && hasSeries ? 'mixed' : (hasPairs ? 'pairs' : 'series'),
+        groups,
+        points: groups.reduce((s, g) => s + g.points, 0)
+      };
     }
 
     return null;
@@ -921,20 +947,37 @@
           error: `Henüz açamıyorsun: En yüksek ${plan.totalPoints}/${state.currentOpenBar} seri puanı veya ${plan.pairCount}/${state.minPairBar} çift hazır.`
         };
       }
-      if (player.openedMode === 'pairs') {
-        if (plan.pairCount === 0) return { ok: false, error: 'Açılacak yeni çift bulunamadı.' };
-        return handleAction(state, playerId, {
-          type: 'OPEN_MELDS',
-          mode: 'pairs',
-          groups: plan.pairGroups.map((g) => g.map((t) => t.id))
-        });
+      const tableHasPairs = tableHasOpenedPairs(state);
+      const allowSeries = player.openedMode === 'series';
+      const allowPairs = player.openedMode === 'pairs' || tableHasPairs;
+      const outGroups = [];
+      const usedTileIds = new Set();
+
+      if (allowSeries) {
+        for (const g of plan.groups) {
+          if (player.hand.length - usedTileIds.size - g.length >= 1) {
+            outGroups.push(g.map((t) => t.id));
+            g.forEach((t) => usedTileIds.add(t.id));
+          }
+        }
       }
-      if (plan.groups.length === 0) return { ok: false, error: 'Açılacak yeni seri/per bulunamadı.' };
-      return handleAction(state, playerId, {
-        type: 'OPEN_MELDS',
-        mode: 'series',
-        groups: plan.groups.map((g) => g.map((t) => t.id))
-      });
+      if (allowPairs) {
+        const remHand = player.hand.filter((t) => !usedTileIds.has(t.id));
+        const pairPlan = findBestOpenPlan(remHand, state.okeySpec, 1);
+        for (const pg of pairPlan.pairGroups) {
+          if (player.hand.length - usedTileIds.size - pg.length >= 1) {
+            outGroups.push(pg.map((t) => t.id));
+            pg.forEach((t) => usedTileIds.add(t.id));
+          }
+        }
+      }
+      if (outGroups.length === 0) {
+        return {
+          ok: false,
+          error: allowPairs && !allowSeries ? 'Açılacak yeni çift bulunamadı.' : 'Açılacak yeni seri/per veya eklenebilir çift bulunamadı.'
+        };
+      }
+      return handleAction(state, playerId, { type: 'OPEN_MELDS', groups: outGroups });
     }
 
     if (action.type === 'OPEN_MELDS') {
@@ -945,9 +988,10 @@
       }
 
       const handMap = new Map(player.hand.map((t) => [t.id, t]));
-      const mode = action.mode || player.openedMode || (rawGroups.every((g) => g.length === 2) ? 'pairs' : 'series');
-      if (player.opened && player.openedMode !== mode) {
-        return { ok: false, error: `Daha önce ${player.openedMode === 'pairs' ? 'Çift' : 'Seri/Per'} açtın; aynı türle devam etmelisin.` };
+      const tableHasPairs = tableHasOpenedPairs(state);
+      let openingMode = null;
+      if (!player.opened) {
+        openingMode = action.mode || (rawGroups.every((g) => g.length === 2) ? 'pairs' : 'series');
       }
 
       const usedIds = new Set();
@@ -963,27 +1007,73 @@
           usedIds.add(tid);
           tiles.push(handMap.get(tid));
         }
-        let check = validateMeldGroup(tiles, state.okeySpec, mode);
-        if (!check.valid) {
-          // If player selected multiple valid groups in one batch without splitting, split automatically
-          const split = autoSplitSelectedTiles(tiles, state.okeySpec, mode);
-          if (split && split.mode === mode) {
-            for (const g of split.groups) {
-              validated.push(g);
-              totalPts += g.points;
+
+        if (!player.opened) {
+          let check = validateMeldGroup(tiles, state.okeySpec, openingMode);
+          if (!check.valid) {
+            const split = autoSplitSelectedTiles(tiles, state.okeySpec, openingMode);
+            if (split && split.mode === openingMode) {
+              for (const g of split.groups) {
+                validated.push(g);
+                totalPts += g.points;
+              }
+              continue;
             }
-            continue;
+            if (state.options.penaltyMode !== 'relaxed') player.penaltyPts += 101;
+            return {
+              ok: false,
+              error: `Geçersiz dizilim (${check.reason || 'kurallara aykırı'})${state.options.penaltyMode !== 'relaxed' ? ' — Yanlış açma cezası +101' : ''}`
+            };
           }
-          if (!player.opened && state.options.penaltyMode !== 'relaxed') {
-            player.penaltyPts += 101;
+          validated.push(check);
+          totalPts += check.points;
+        } else {
+          const allowSeries = player.openedMode === 'series';
+          const allowPairs = player.openedMode === 'pairs' || tableHasPairs;
+          let added = false;
+
+          if (tiles.length === 2) {
+            const pairCheck = validateMeldGroup(tiles, state.okeySpec, 'pairs');
+            if (pairCheck.valid) {
+              if (!allowPairs) {
+                return { ok: false, error: 'Masada henüz çift açılmadığı için yere çift indiremezsin!' };
+              }
+              validated.push(pairCheck);
+              totalPts += pairCheck.points;
+              added = true;
+            }
           }
-          return {
-            ok: false,
-            error: `Geçersiz dizilim (${check.reason || 'kurallara aykırı'})${!player.opened && state.options.penaltyMode !== 'relaxed' ? ' — Yanlış açma cezası +101' : ''}`
-          };
+          if (!added && tiles.length >= 3) {
+            const serCheck = validateMeldGroup(tiles, state.okeySpec, 'series');
+            if (serCheck.valid) {
+              if (!allowSeries) {
+                return { ok: false, error: 'Çift açtığın için yeni seri/per açamazsın; ancak yeni çift inebilir veya masaya taş işleyebilirsin.' };
+              }
+              validated.push(serCheck);
+              totalPts += serCheck.points;
+              added = true;
+            }
+          }
+          if (!added) {
+            const prefer = (allowSeries && allowPairs) ? 'mixed' : (allowPairs ? 'pairs' : 'series');
+            const split = autoSplitSelectedTiles(tiles, state.okeySpec, prefer);
+            if (split && split.groups.every((g) => (g.kind === 'pair' ? allowPairs : allowSeries))) {
+              for (const g of split.groups) {
+                validated.push(g);
+                totalPts += g.points;
+              }
+              added = true;
+            }
+          }
+          if (!added) {
+            return {
+              ok: false,
+              error: tiles.length === 2 && !allowPairs
+                ? 'Masada henüz çift açılmadığı için yere çift indiremezsin!'
+                : 'Seçilen taşlar geçerli bir per/seri veya çift oluşturmuyor.'
+            };
+          }
         }
-        validated.push(check);
-        totalPts += check.points;
       }
 
       if (player.hand.length - usedIds.size < 1) {
@@ -995,14 +1085,14 @@
       }
 
       if (!player.opened) {
-        if (mode === 'series' && totalPts < state.currentOpenBar) {
+        if (openingMode === 'series' && totalPts < state.currentOpenBar) {
           if (state.options.penaltyMode !== 'relaxed') player.penaltyPts += 101;
           return {
             ok: false,
             error: `El açmak için toplam en az ${state.currentOpenBar} puan gerekir (şu an: ${totalPts})${state.options.penaltyMode !== 'relaxed' ? ' · +101 ceza!' : ''}`
           };
         }
-        if (mode === 'pairs' && validated.length < state.minPairBar) {
+        if (openingMode === 'pairs' && validated.length < state.minPairBar) {
           if (state.options.penaltyMode !== 'relaxed') player.penaltyPts += 101;
           return {
             ok: false,
@@ -1013,15 +1103,17 @@
 
       const wasUnopened = !player.opened;
       player.opened = true;
-      player.openedMode = mode;
-      if (wasUnopened) state.openedThisTurnIndex = pIdx;
+      if (wasUnopened) {
+        player.openedMode = openingMode;
+        state.openedThisTurnIndex = pIdx;
+      }
       if (state.tookLeftDiscard && usedIds.has(state.tookLeftDiscard.tileId)) {
         state.usedLeftTileInTurn = true;
       }
       player.hand = player.hand.filter((t) => !usedIds.has(t.id));
 
       if (state.options.gameMode === 'katlamali' && wasUnopened) {
-        if (mode === 'series') state.currentOpenBar = Math.max(state.currentOpenBar, totalPts + 1);
+        if (openingMode === 'series') state.currentOpenBar = Math.max(state.currentOpenBar, totalPts + 1);
         else state.minPairBar = Math.max(state.minPairBar, validated.length + 1);
       }
 
@@ -1036,11 +1128,18 @@
         });
       }
 
+      const addedPairsCount = validated.filter((v) => v.kind === 'pair').length;
+      const addedSeriesCount = validated.length - addedPairsCount;
       state.playSeq += 1;
       state.lastMove = { type: 'open_melds', playerIndex: pIdx, count: validated.length };
-      state.lastActionText = wasUnopened
-        ? `🎉 ${player.name} ${mode === 'pairs' ? `${validated.length} çiftle` : `${totalPts} puanla`} el açtı!${state.options.gameMode === 'katlamali' ? ` (Yeni baraj: ${mode === 'pairs' ? `${state.minPairBar} çift` : `${state.currentOpenBar}p`})` : ''}`
-        : `${player.name} masaya yeni ${mode === 'pairs' ? 'çift' : 'per/seri'} ekledi (${totalPts}p).`;
+      if (wasUnopened) {
+        state.lastActionText = `🎉 ${player.name} ${openingMode === 'pairs' ? `${validated.length} çiftle` : `${totalPts} puanla`} el açtı!${state.options.gameMode === 'katlamali' ? ` (Yeni baraj: ${openingMode === 'pairs' ? `${state.minPairBar} çift` : `${state.currentOpenBar}p`})` : ''}`;
+      } else {
+        const addedLabel = addedPairsCount > 0 && addedSeriesCount > 0
+          ? 'yeni per ve çift'
+          : (addedPairsCount > 0 ? `${addedPairsCount} çift` : 'yeni per/seri');
+        state.lastActionText = `${player.name} masaya ${addedLabel} ekledi (${totalPts}p).`;
+      }
       return { ok: true, event: 'tile' };
     }
 
@@ -1222,10 +1321,18 @@
       } else if (plan.pairCount >= state.minPairBar) {
         handleAction(state, botId, { type: 'OPEN_MELDS', mode: 'pairs', groups: plan.pairGroups.map((g) => g.map((t) => t.id)) });
       }
-    } else if (bot.openedMode === 'series' && plan.groups.length > 0 && bot.hand.length - plan.groups.reduce((s, g) => s + g.length, 0) >= 1) {
-      handleAction(state, botId, { type: 'OPEN_MELDS', mode: 'series', groups: plan.groups.map((g) => g.map((t) => t.id)) });
-    } else if (bot.openedMode === 'pairs' && plan.pairCount > 0 && bot.hand.length - 2 >= 1) {
-      handleAction(state, botId, { type: 'OPEN_MELDS', mode: 'pairs', groups: plan.pairGroups.slice(0, 1).map((g) => g.map((t) => t.id)) });
+    } else {
+      if (bot.openedMode === 'series' && plan.groups.length > 0 && bot.hand.length - plan.groups.reduce((s, g) => s + g.length, 0) >= 1) {
+        handleAction(state, botId, { type: 'OPEN_MELDS', groups: plan.groups.map((g) => g.map((t) => t.id)) });
+      }
+      if ((bot.openedMode === 'pairs' || tableHasOpenedPairs(state)) && bot.hand.length >= 3) {
+        const pPlan = findBestOpenPlan(bot.hand, state.okeySpec, 1);
+        for (const pg of pPlan.pairGroups) {
+          if (bot.hand.length - 2 >= 1) {
+            handleAction(state, botId, { type: 'OPEN_MELDS', groups: [pg.map((t) => t.id)] });
+          }
+        }
+      }
     }
 
     // After opening, try extending or stealing again
@@ -1257,6 +1364,9 @@
     const afterPlan = findBestOpenPlan(bot.hand, state.okeySpec, 1);
     const keepIds = new Set();
     afterPlan.groups.forEach((g) => g.forEach((t) => keepIds.add(t.id)));
+    if (bot.openedMode === 'pairs' || (bot.opened && tableHasOpenedPairs(state))) {
+      afterPlan.pairGroups.forEach((g) => g.forEach((t) => keepIds.add(t.id)));
+    }
 
     const candidates = bot.hand.slice().sort((a, b) => {
       const aOkey = isOkeyTile(a, state.okeySpec) ? 1 : 0;
@@ -1296,6 +1406,7 @@
       okeySpec: state.okeySpec,
       deckCount: state.deck.length,
       tableMelds: state.tableMelds,
+      tableHasPairs: tableHasOpenedPairs(state),
       currentOpenBar: state.currentOpenBar,
       minPairBar: state.minPairBar,
       canReturnLeftDiscard: !!(isMyTurn && state.phase === 'discard' && state.tookLeftDiscard && !state.usedLeftTileInTurn && me && me.hand.some((t) => t.id === state.tookLeftDiscard.tileId)),
