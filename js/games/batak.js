@@ -52,7 +52,26 @@
   function dealRound(state, isRedeal) {
     state.dealSeq += 1;
     state.lastMove = { seq: state.playSeq, type: 'deal' };
-    const deck = Cards.shuffle(Cards.createDeck(1));
+    const deck = Cards.pickBestDeal(
+      state.players,
+      () => Cards.shuffle(Cards.createDeck(1)),
+      (d, tIdx) => {
+        const hand = d.slice(tIdx * 13, (tIdx + 1) * 13);
+        const suitCounts = { spades: 0, hearts: 0, diamonds: 0, clubs: 0 };
+        let s = 0;
+        for (const c of hand) {
+          suitCounts[c.suit] += 1;
+          if (c.rank === 'A') s += 18;
+          else if (c.rank === 'K') s += 11;
+          else if (c.rank === 'Q') s += 5;
+          if (state.options.mode === 'kozmaca' && c.suit === 'spades') s += 10;
+        }
+        const vals = Object.values(suitCounts);
+        if (state.options.mode !== 'kozmaca') s += Math.max(...vals) * 8;
+        s += vals.filter((n) => n <= 1).length * 10;
+        return s;
+      }
+    );
     for (let i = 0; i < 4; i++) {
       state.players[i].hand = Cards.sortCards(deck.slice(i * 13, (i + 1) * 13));
       state.players[i].bid = null;

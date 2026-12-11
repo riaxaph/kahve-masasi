@@ -1,4 +1,8 @@
 (function (root) {
+  const Cards = typeof module !== 'undefined' && module.exports
+    ? require('../cards.js')
+    : root.KM.Cards;
+
   const BOARD_SPACES = [
     { id: 0,  name: 'BAŞLANGIÇ',          short: 'BAŞLA',     type: 'go' },
     { id: 1,  name: 'Kasımpaşa',          short: 'Kasımpaşa', type: 'prop', group: 'brown',     color: '#7c4a2d', price: 60,  houseCost: 50,  rent: [2, 10, 30, 90, 160, 250] },
@@ -291,7 +295,12 @@
 
     if (space.type === 'chance' || space.type === 'chest') {
       const deck = space.type === 'chance' ? state.chanceDeck : state.chestDeck;
-      const card = deck.shift();
+      const card = Cards.drawBalancedFromPool(deck, player, 3, (c) => {
+        if (c.kind === 'jail') return -50;
+        if (c.kind === 'repairs') return -20;
+        if (c.kind === 'cash' && c.amount < 0) return -15;
+        return 15;
+      }, { fromEnd: false });
       deck.push(card);
       state.lastCardText = `${space.type === 'chance' ? '❓ Şans' : '💰 Kamu Fonu'}: ${card.text}`;
 
@@ -665,8 +674,31 @@
 
     if (action.type === 'ROLL') {
       if (state.turnPhase !== 'roll') return { ok: false, error: 'Bu turda zaten zar attın.' };
-      const d1 = 1 + Math.floor(Math.random() * 6);
-      const d2 = 1 + Math.floor(Math.random() * 6);
+      const [d1, d2] = Cards.rollBalancedDice(player, (a, b) => {
+        const dbl = a === b;
+        const sum = a + b;
+        if (player.inJail) return dbl ? 35 : sum;
+        if (dbl && player.doublesCount >= 2) return -500;
+        const nextPos = (player.pos + sum) % 40;
+        const sp = BOARD_SPACES[nextPos];
+        let s = (player.pos + sum >= 40 ? 10 : 0) + (dbl ? 7 : 0);
+        if (sp.type === 'gotojail') s -= 90;
+        else if (sp.type === 'tax') s -= 32;
+        else if (sp.type === 'parking') s += 6;
+        else if (sp.type === 'chance' || sp.type === 'chest') s += 10;
+        else if (sp.price) {
+          const ps = state.propState[sp.id];
+          if (!ps || !ps.ownerId) {
+            const sameGroupOwned = sp.group && BOARD_SPACES.some((x) => x.group === sp.group && state.propState[x.id]?.ownerId === player.id);
+            s += 18 + (player.money >= sp.price ? 12 : 0) + (sameGroupOwned ? 20 : 0);
+          } else if (ps.ownerId === player.id) {
+            s += 7;
+          } else if (!ps.mortgaged) {
+            s -= 24 + (ps.houses || 0) * 35;
+          }
+        }
+        return s;
+      });
       const isDouble = d1 === d2;
       state.lastDice = [d1, d2];
       state.lastCardText = '';

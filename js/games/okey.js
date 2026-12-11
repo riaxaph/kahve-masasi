@@ -353,6 +353,51 @@
     return state;
   }
 
+  function scoreOkeyHandFast(hand, okeySpec) {
+    let s = 0;
+    const seen = new Set();
+    const numColors = new Map();
+    for (const t of hand) {
+      if (isOkeyTile(t, okeySpec)) { s += 34; continue; }
+      if (t.isFake) { s += 4; continue; }
+      const key = `${t.color}:${t.number}`;
+      if (seen.has(key)) s += 6;
+      seen.add(key);
+      if (!numColors.has(t.number)) numColors.set(t.number, new Set());
+      numColors.get(t.number).add(t.color);
+    }
+    for (const cols of numColors.values()) {
+      if (cols.size >= 3) s += 16;
+      else if (cols.size === 2) s += 6;
+    }
+    for (const col of COLORS) {
+      for (let num = 1; num <= 12; num++) {
+        if (seen.has(`${col}:${num}`) && seen.has(`${col}:${num + 1}`)) s += 8;
+      }
+      if (seen.has(`${col}:12`) && seen.has(`${col}:13`) && seen.has(`${col}:1`)) s += 8;
+    }
+    return s;
+  }
+
+  function scoreOkeyDrawTile(hand, tile, okeySpec) {
+    if (!tile) return 0;
+    if (isOkeyTile(tile, okeySpec)) return 40;
+    if (tile.isFake) tile = { color: okeySpec.color, number: okeySpec.number, isFake: false };
+    let s = 0;
+    let sameNum = 0;
+    for (const h of hand) {
+      if (h.isFake) continue;
+      if (h.color === tile.color) {
+        const diff = Math.abs(h.number - tile.number);
+        if (diff === 1 || (h.number === 13 && tile.number === 1) || (h.number === 1 && tile.number === 13)) s += 18;
+        else if (diff === 2) s += 7;
+      } else if (h.number === tile.number) {
+        sameNum += 1;
+      }
+    }
+    return s + sameNum * 12;
+  }
+
   function startRound(state) {
     state.round += 1;
     state.dealSeq += 1;
@@ -360,20 +405,28 @@
     state.lastMove = { seq: state.actionSeq, type: 'deal', playerIndex: 0 };
     state.lastDrawnByPlayerId = null;
     state.lastDrawnTileId = null;
-    let deck = Cards.shuffle(createOkeyDeck());
-    // Pick non-fake gosterge
-    const gIdx = deck.findIndex((t) => !t.isFake);
-    const [gosterge] = deck.splice(gIdx, 1);
-    const okeySpec = getOkeySpec(gosterge);
 
+    const starter = (state.dealerIndex + 1) % state.players.length;
+    const deal = Cards.pickBestDeal(
+      state.players,
+      () => {
+        const deck = Cards.shuffle(createOkeyDeck());
+        const gIdx = deck.findIndex((t) => !t.isFake);
+        const [gosterge] = deck.splice(gIdx, 1);
+        const okeySpec = getOkeySpec(gosterge);
+        const hands = state.players.map((_, i) => deck.splice(0, i === starter ? 15 : 14));
+        return { gosterge, okeySpec, hands, deck };
+      },
+      (cand, tIdx) => scoreOkeyHandFast(cand.hands[tIdx], cand.okeySpec)
+    );
+
+    const { gosterge, okeySpec, hands, deck } = deal;
     state.gosterge = gosterge;
     state.okeySpec = okeySpec;
     state.winnerInfo = null;
 
-    const starter = (state.dealerIndex + 1) % state.players.length;
     for (let i = 0; i < state.players.length; i++) {
-      const count = i === starter ? 15 : 14;
-      state.players[i].hand = deck.splice(0, count);
+      state.players[i].hand = hands[i];
       state.players[i].discardPile = [];
       state.players[i].showedIndicator = false;
     }
@@ -454,7 +507,13 @@
         };
         return { ok: true, event: 'round_over' };
       }
-      const drawn = state.deck.pop();
+      const drawn = Cards.drawBalancedFromPool(
+        state.deck,
+        player,
+        3,
+        (t) => scoreOkeyDrawTile(player.hand, t, state.okeySpec),
+        { fromEnd: true }
+      );
       player.hand.push(drawn);
       state.phase = 'discard';
       state.actionSeq += 1;

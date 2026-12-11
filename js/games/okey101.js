@@ -1,4 +1,8 @@
 (function (root) {
+  const Cards = typeof module !== 'undefined' && module.exports
+    ? require('../cards.js')
+    : root.KM.Cards;
+
   const COLORS = ['red', 'black', 'blue', 'yellow'];
   const COLOR_NAMES_TR = { red: 'Kırmızı', black: 'Siyah', blue: 'Mavi', yellow: 'Sarı', fake: 'Sahte Okey' };
 
@@ -786,13 +790,50 @@
     state.currentOpenBar = state.options.openThreshold;
     state.minPairBar = 5;
 
-    const fullDeck = shuffle(createOkeyDeck());
-    const gIdx = fullDeck.findIndex((t) => !t.isFake);
-    const [gosterge] = fullDeck.splice(gIdx, 1);
-    state.gosterge = gosterge;
-    state.okeySpec = getOkeySpec(gosterge);
-
     const starterIdx = (state.dealerIndex + 1) % state.players.length;
+    const score101HandFast = (hand, okeySpec) => {
+      let s = 0;
+      const seen = new Set();
+      const dups = new Map();
+      const byNum = new Map();
+      for (const t of hand) {
+        if (isOkeyTile(t, okeySpec)) { s += 35; continue; }
+        if (t.isFake) { s += 5; continue; }
+        s += t.number * 0.25;
+        const k = `${t.color}:${t.number}`;
+        seen.add(k);
+        dups.set(k, (dups.get(k) || 0) + 1);
+        if (!byNum.has(t.number)) byNum.set(t.number, new Set());
+        byNum.get(t.number).add(t.color);
+      }
+      for (const cnt of dups.values()) if (cnt >= 2) s += 9;
+      for (const cols of byNum.values()) {
+        if (cols.size >= 3) s += 16;
+        else if (cols.size === 2) s += 6;
+      }
+      for (const col of COLORS) {
+        for (let num = 1; num <= 12; num++) {
+          if (seen.has(`${col}:${num}`) && seen.has(`${col}:${num + 1}`)) s += 9;
+        }
+      }
+      return s;
+    };
+
+    const deal = Cards.pickBestDeal(
+      state.players,
+      () => {
+        const d = shuffle(createOkeyDeck());
+        const gIdx = d.findIndex((t) => !t.isFake);
+        const [gosterge] = d.splice(gIdx, 1);
+        const okeySpec = getOkeySpec(gosterge);
+        const hands = state.players.map((_, i) => d.splice(0, i === starterIdx ? 22 : 21));
+        return { gosterge, okeySpec, hands, deck: d };
+      },
+      (cand, tIdx) => score101HandFast(cand.hands[tIdx], cand.okeySpec)
+    );
+
+    state.gosterge = deal.gosterge;
+    state.okeySpec = deal.okeySpec;
     state.turnIndex = starterIdx;
     state.phase = 'discard';
     state.lastDrawnByPlayerId = null;
@@ -803,13 +844,13 @@
 
     for (let i = 0; i < state.players.length; i++) {
       const p = state.players[i];
-      p.hand = fullDeck.splice(0, i === starterIdx ? 22 : 21);
+      p.hand = deal.hands[i];
       p.discards = [];
       p.opened = false;
       p.openedMode = null;
       p.penaltyPts = 0;
     }
-    state.deck = fullDeck;
+    state.deck = deal.deck;
 
     const starter = state.players[starterIdx];
     state.lastActionText = `${state.round}. El (101 Okey) başladı! Okey: ${COLOR_NAMES_TR[state.okeySpec.color]} ${state.okeySpec.number}. Sıra ${starter.name}'de (22 taş).`;
@@ -898,7 +939,31 @@
         finalizeRound(state, bestIdx, { deckEmpty: true, reason: 'Ortadaki taşlar tükendi!' });
         return { ok: true, event: 'round_over' };
       }
-      const tile = state.deck.shift();
+      const tile = Cards.drawBalancedFromPool(
+        state.deck,
+        player,
+        4,
+        (t) => {
+          if (!t) return 0;
+          if (isOkeyTile(t, state.okeySpec)) return 40;
+          const eff = t.isFake ? { color: state.okeySpec.color, number: state.okeySpec.number } : t;
+          let sc = eff.number * 0.2;
+          let sameNum = 0;
+          for (const h of player.hand) {
+            if (h.isFake) continue;
+            if (h.color === eff.color) {
+              if (h.number === eff.number) sc += 14;
+              else if (Math.abs(h.number - eff.number) === 1) sc += 16;
+              else if (Math.abs(h.number - eff.number) === 2) sc += 7;
+            } else if (h.number === eff.number) {
+              sameNum += 1;
+            }
+          }
+          if (player.opened && state.tableMelds.some((m) => evaluateTileOnMeld(eff, m, state.okeySpec).ok)) sc += 18;
+          return sc + sameNum * 12;
+        },
+        { fromEnd: false }
+      );
       player.hand.push(tile);
       state.phase = 'discard';
       state.tookLeftDiscard = null;

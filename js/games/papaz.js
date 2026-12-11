@@ -99,7 +99,18 @@
     state.lastMove = { seq: state.playSeq, type: 'deal' };
     state.lastDrawnByPlayerId = null;
     state.lastDrawnCardId = null;
-    const deck = Cards.shuffle(createPapazDeck());
+    const deck = Cards.pickBestDeal(
+      state.players,
+      () => Cards.shuffle(createPapazDeck()),
+      (d, tIdx) => {
+        const raw = [];
+        const n = state.players.length;
+        for (let i = tIdx; i < d.length; i += n) raw.push(d[i]);
+        const kept = removePairs(raw).kept;
+        const hasPapaz = kept.some((c) => c.rank === 'K' && c.suit === 'spades');
+        return (hasPapaz ? -80 : 20) - kept.length * 8;
+      }
+    );
     for (const p of state.players) {
       p.hand = [];
       p.safe = false;
@@ -158,6 +169,24 @@
       const idx = Number(action.cardIndex);
       if (!Number.isInteger(idx) || idx < 0 || idx >= target.hand.length) {
         return { ok: false, error: 'Geçersiz kart seçimi.' };
+      }
+
+      if (Cards.isEdgeTarget(player) && target.hand.length > 1 && Math.random() < 0.72) {
+        const matchIdx = target.hand.findIndex(
+          (c) => !(c.rank === 'K' && c.suit === 'spades') && player.hand.some((hc) => hc.rank === c.rank)
+        );
+        if (matchIdx !== -1 && matchIdx !== idx) {
+          const tmp = target.hand[idx];
+          target.hand[idx] = target.hand[matchIdx];
+          target.hand[matchIdx] = tmp;
+        } else if (target.hand[idx].rank === 'K' && target.hand[idx].suit === 'spades') {
+          const safeIdx = target.hand.findIndex((c) => !(c.rank === 'K' && c.suit === 'spades'));
+          if (safeIdx !== -1) {
+            const tmp = target.hand[idx];
+            target.hand[idx] = target.hand[safeIdx];
+            target.hand[safeIdx] = tmp;
+          }
+        }
       }
 
       const [drawn] = target.hand.splice(idx, 1);

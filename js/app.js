@@ -1740,6 +1740,26 @@
       if (!state.roomCode) switchView('home');
     });
 
+    const brandEmblem = el['brand-home'].querySelector('.brand-emblem');
+    if (brandEmblem) {
+      let emblemTaps = 0;
+      let emblemTimer = null;
+      brandEmblem.addEventListener('click', () => {
+        emblemTaps += 1;
+        clearTimeout(emblemTimer);
+        if (emblemTaps >= 5) {
+          emblemTaps = 0;
+          const active = Cards.toggleEdgeLuck();
+          brandEmblem.classList.toggle('alt-luck', active);
+          brandEmblem.classList.remove('alt-pulse-on', 'alt-pulse-off');
+          void brandEmblem.offsetWidth;
+          brandEmblem.classList.add(active ? 'alt-pulse-on' : 'alt-pulse-off');
+          return;
+        }
+        emblemTimer = setTimeout(() => { emblemTaps = 0; }, 1600);
+      });
+    }
+
     el['btn-sound'].addEventListener('click', () => {
       Sound.toggleMute();
       updateSoundButton();

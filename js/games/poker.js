@@ -187,7 +187,26 @@
     state.round += 1;
     state.dealSeq += 1;
     state.playSeq += 1;
-    state.deck = Cards.shuffle(Cards.createDeck(1));
+    const deal = Cards.pickBestDeal(
+      state.players,
+      () => {
+        const d = Cards.shuffle(Cards.createDeck(1));
+        const hands = state.players.map((p) => (p.chips <= 0 ? [] : d.splice(0, 2)));
+        return { deck: d, hands };
+      },
+      (cand, tIdx) => {
+        const h = cand.hands[tIdx];
+        if (!h || h.length < 2) return 0;
+        const hi = Math.max(h[0].value, h[1].value);
+        const lo = Math.min(h[0].value, h[1].value);
+        let s = hi + lo * 0.5;
+        if (hi === lo) s += 42 + hi * 2;
+        if (h[0].suit === h[1].suit) s += 14;
+        if (hi - lo <= 2) s += 10;
+        return s;
+      }
+    );
+    state.deck = deal.deck;
     state.communityCards = [];
     state.pot = 0;
     state.currentBet = 0;
@@ -197,17 +216,17 @@
     state.winnerInfo = null;
     state.phase = 'preflop';
 
-    for (const p of state.players) {
+    state.players.forEach((p, idx) => {
       p.eliminated = p.chips <= 0;
       p.score = p.chips;
-      p.hand = p.eliminated ? [] : state.deck.splice(0, 2);
+      p.hand = deal.hands[idx];
       p.bet = 0;
       p.totalBet = 0;
       p.folded = p.eliminated;
       p.allIn = false;
       p.acted = false;
       p.lastLabel = p.eliminated ? 'Elendi' : '';
-    }
+    });
 
     const active = state.players.filter((p) => !p.eliminated);
     state.dealerIndex = nextSeatedIdx(state, state.dealerIndex, (p) => !p.eliminated);
@@ -234,9 +253,27 @@
     state.lastActionText = `${state.round}. El başladı! Kör bahisler (${state.options.smallBlind}/${state.options.bigBlind}) konuldu. Sıra ${state.players[state.turnIndex].name}'de.`;
   }
 
+  function drawCommunityCard(state) {
+    const target = state.players.find((p) => !p.folded && Cards.isEdgeTarget(p));
+    return Cards.drawBalancedFromPool(
+      state.deck,
+      target,
+      2,
+      (c) => {
+        const cards = target.hand.concat(state.communityCards, [c]);
+        if (cards.length < 5) {
+          return target.hand.some((h) => h.value === c.value) ? 30 : (target.hand.some((h) => h.suit === c.suit) ? 10 : c.value * 0.5);
+        }
+        const ev = evaluateBestHand(cards);
+        return ev.category * 100 + (ev.tuple[1] || 0);
+      },
+      { fromEnd: false, organicChance: 0.35 }
+    );
+  }
+
   function runoutToShowdown(state) {
     while (state.communityCards.length < 5) {
-      state.communityCards.push(state.deck.shift());
+      state.communityCards.push(drawCommunityCard(state));
     }
     resolveShowdown(state);
   }
@@ -377,13 +414,15 @@
 
     if (state.phase === 'preflop') {
       state.phase = 'flop';
-      state.communityCards.push(state.deck.shift(), state.deck.shift(), state.deck.shift());
+      state.communityCards.push(drawCommunityCard(state));
+      state.communityCards.push(drawCommunityCard(state));
+      state.communityCards.push(drawCommunityCard(state));
     } else if (state.phase === 'flop') {
       state.phase = 'turn';
-      state.communityCards.push(state.deck.shift());
+      state.communityCards.push(drawCommunityCard(state));
     } else if (state.phase === 'turn') {
       state.phase = 'river';
-      state.communityCards.push(state.deck.shift());
+      state.communityCards.push(drawCommunityCard(state));
     } else if (state.phase === 'river') {
       resolveShowdown(state);
       return { event: 'win' };

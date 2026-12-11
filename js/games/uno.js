@@ -1,4 +1,8 @@
 (function (root) {
+  const Cards = typeof module !== 'undefined' && module.exports
+    ? require('../cards.js')
+    : root.KM.Cards;
+
   const UNO_COLORS = ['red', 'blue', 'green', 'yellow'];
   const COLOR_LABELS_TR = {
     red: 'Kırmızı',
@@ -64,12 +68,27 @@
     state.discardPile = [top];
   }
 
-  function drawCards(state, count) {
+  function drawCards(state, count, player = null, topCard = null) {
     const out = [];
     for (let i = 0; i < count; i++) {
       replenishDeck(state);
       if (state.deck.length === 0) break;
-      out.push(state.deck.shift());
+      if (player && count === 1 && topCard) {
+        out.push(Cards.drawBalancedFromPool(
+          state.deck,
+          player,
+          3,
+          (c) => {
+            if (!canPlayCard(c, topCard, state.activeColor)) return 0;
+            if (c.value === 'wild4' || c.value === 'wild') return 26;
+            if (c.type === 'action') return 20;
+            return 15;
+          },
+          { fromEnd: false }
+        ));
+      } else {
+        out.push(state.deck.shift());
+      }
     }
     return out;
   }
@@ -127,11 +146,31 @@
     state.lastMove = null;
     state.winnerInfo = null;
 
-    const fullDeck = shuffle(createUnoDeck());
-    for (const p of state.players) {
-      p.hand = fullDeck.splice(0, 7);
+    const deal = Cards.pickBestDeal(
+      state.players,
+      () => {
+        const d = shuffle(createUnoDeck());
+        const hands = state.players.map(() => d.splice(0, 7));
+        return { deck: d, hands };
+      },
+      (cand, tIdx) => {
+        const h = cand.hands[tIdx];
+        const counts = {};
+        let s = 0;
+        for (const c of h) {
+          if (c.value === 'wild4') s += 20;
+          else if (c.value === 'wild') s += 14;
+          else if (c.type === 'action') s += 10;
+          if (c.color !== 'wild') counts[c.color] = (counts[c.color] || 0) + 1;
+        }
+        return s + Math.max(0, ...Object.values(counts)) * 2;
+      }
+    );
+    state.players.forEach((p, i) => {
+      p.hand = deal.hands[i];
       p.saidUno = false;
-    }
+    });
+    const fullDeck = deal.deck;
 
     const firstNumIdx = fullDeck.findIndex((c) => c.type === 'number');
     const [starterCard] = firstNumIdx !== -1 ? fullDeck.splice(firstNumIdx, 1) : [fullDeck.shift()];
@@ -224,7 +263,7 @@
       if (state.drawnPlayableCardId) {
         return { ok: false, error: 'Az önce çektiğin kartı oynayabilir veya "Sırayı Geç" diyebilirsin.' };
       }
-      const drawn = drawCards(state, 1);
+      const drawn = drawCards(state, 1, player, topCard);
       if (drawn.length === 0) {
         state.turnIndex = stepIndex(state, pIdx, 1);
         state.lastActionText = `Deste boş! Sıra ${state.players[state.turnIndex].name}'de.`;

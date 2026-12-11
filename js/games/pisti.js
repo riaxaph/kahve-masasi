@@ -45,6 +45,25 @@
 
   function dealFourEach(state) {
     state.dealSeq += 1;
+    if (state.players.some(Cards.isEdgeTarget) && state.deck.length >= state.players.length * 4) {
+      const topCard = state.tablePile.length > 0 ? state.tablePile[state.tablePile.length - 1] : null;
+      state.deck = Cards.pickBestDeal(
+        state.players,
+        () => Cards.shuffle(state.deck),
+        (d, tIdx) => {
+          const hand = d.slice(tIdx * 4, (tIdx + 1) * 4);
+          let s = 0;
+          for (const c of hand) {
+            if (topCard && c.rank === topCard.rank) s += 26;
+            if (c.rank === 'J') s += 20;
+            else if (c.rank === 'A') s += 8;
+            if (c.suit === 'diamonds' && c.rank === '10') s += 16;
+            if (c.suit === 'clubs' && c.rank === '2') s += 12;
+          }
+          return s;
+        }
+      );
+    }
     for (const p of state.players) {
       p.hand = state.deck.splice(0, 4);
     }

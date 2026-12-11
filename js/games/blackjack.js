@@ -36,11 +36,26 @@
     return Cards.shuffle(Cards.createDeck(deckCount));
   }
 
-  function drawShoeCard(state) {
+  function drawShoeCard(state, player = null, currentCards = []) {
     if (state.shoe.length < 15) {
       state.shoe = createShoe(4);
     }
-    return state.shoe.shift();
+    return Cards.drawBalancedFromPool(
+      state.shoe,
+      player,
+      3,
+      (c) => {
+        const next = currentCards.concat([c]);
+        const ev = evaluateBlackjackHand(next);
+        if (ev.isBust) return -120;
+        if (ev.total === 21) return 60;
+        if (ev.total >= 19) return 42;
+        if (ev.total >= 17) return 24;
+        if (currentCards.length <= 1 && (cardBjValue(c) >= 10 || c.rank === 'A')) return 20;
+        return ev.total;
+      },
+      { fromEnd: false }
+    );
   }
 
   function createMatch(players, options = {}) {
@@ -113,7 +128,8 @@
       const bet = Math.max(10, Math.min(p.chips, p.pendingBet || 50));
       p.chips -= bet;
       p.score = p.chips;
-      const cards = [drawShoeCard(state), drawShoeCard(state)];
+      const cards = [drawShoeCard(state, p, [])];
+      cards.push(drawShoeCard(state, p, cards));
       const ev = evaluateBlackjackHand(cards);
       p.hands = [{
         cards,
@@ -316,7 +332,7 @@
     if (!hand) return { ok: false, error: 'Aktif el bulunamadı.' };
 
     if (action.type === 'HIT') {
-      const card = drawShoeCard(state);
+      const card = drawShoeCard(state, player, hand.cards);
       hand.cards.push(card);
       const ev = evaluateBlackjackHand(hand.cards);
       state.playSeq += 1;
@@ -351,7 +367,7 @@
       player.score = player.chips;
       hand.bet *= 2;
       hand.doubled = true;
-      const card = drawShoeCard(state);
+      const card = drawShoeCard(state, player, hand.cards);
       hand.cards.push(card);
       const ev = evaluateBlackjackHand(hand.cards);
       hand.busted = ev.isBust;
@@ -375,8 +391,8 @@
       player.score = player.chips;
       const c1 = hand.cards[0];
       const c2 = hand.cards[1];
-      const n1 = drawShoeCard(state);
-      const n2 = drawShoeCard(state);
+      const n1 = drawShoeCard(state, player, [c1]);
+      const n2 = drawShoeCard(state, player, [c2]);
       player.hands = [
         { cards: [c1, n1], bet: hand.bet, doubled: false, stood: false, busted: false, blackjack: false, isSplit: true, outcome: null, net: 0 },
         { cards: [c2, n2], bet: hand.bet, doubled: false, stood: false, busted: false, blackjack: false, isSplit: true, outcome: null, net: 0 }

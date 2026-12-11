@@ -40,7 +40,24 @@
     state.dealSeq += 1;
     state.lastMove = { seq: state.playSeq, type: 'deal' };
     const deckCount = state.players.length >= 5 ? 2 : 1;
-    const deck = Cards.shuffle(Cards.createDeck(deckCount));
+    const deck = Cards.pickBestDeal(
+      state.players,
+      () => Cards.shuffle(Cards.createDeck(deckCount)),
+      (d, tIdx) => {
+        const counts = new Map();
+        const n = state.players.length;
+        for (let i = tIdx; i < d.length; i += n) {
+          counts.set(d[i].rank, (counts.get(d[i].rank) || 0) + 1);
+        }
+        let s = 0;
+        for (const cnt of counts.values()) {
+          if (cnt >= 4) s += 38;
+          else if (cnt === 3) s += 18;
+          else if (cnt === 2) s += 6;
+        }
+        return s;
+      }
+    );
 
     for (const p of state.players) {
       p.hand = [];

@@ -1,4 +1,8 @@
 (function (root) {
+  const Cards = typeof module !== 'undefined' && module.exports
+    ? require('../cards.js')
+    : root.KM.Cards;
+
   function createInitialBoard() {
     const points = new Array(25).fill(0);
     // White (+): moves 24 -> 1 (home 1..6)
@@ -369,8 +373,18 @@
 
     if (action.type === 'ROLL') {
       if (state.phase !== 'roll') return { ok: false, error: 'Önce elindeki zarları oynamalısın.' };
-      const d1 = 1 + Math.floor(Math.random() * 6);
-      const d2 = 1 + Math.floor(Math.random() * 6);
+      const [d1, d2] = Cards.rollBalancedDice(player, (a, b) => {
+        const td = a === b ? [a, a, a, a] : [a, b];
+        const moves = getLegalFirstMoves(state.board, player.color, td);
+        if (moves.length === 0) return -120;
+        const plans = getAutoGatePlans(state.board, player.color, td);
+        const topPlan = plans.reduce((mx, p) => (p.score > mx ? p.score : mx), -999);
+        const topStep = moves.reduce((mx, m) => {
+          const s = scoreBoardForColor(applyStepToSnap(state.board, player.color, m), player.color) + (m.hit ? 8 : 0);
+          return s > mx ? s : mx;
+        }, -999);
+        return Math.max(topPlan, topStep) + (a === b ? 6 : 0);
+      });
       state.dice = [d1, d2];
       state.lastRolledDice = [d1, d2];
       state.remainingDice = d1 === d2 ? [d1, d1, d1, d1] : [d1, d2];
